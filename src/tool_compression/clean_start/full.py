@@ -71,6 +71,9 @@ CATEGORIES = 14
 SLOTS = 12952
 THINKING = ("off",)
 COMMITTED_SLOT_SHA256 = "8fff8cd902b3c523473cf38591a20d3719b0c028138728f46632867fc655047f"
+# Same cases and arms as the thinking-off fly, with thinking "on". A thinking-on
+# run must not resume a directory whose slot hash is COMMITTED_SLOT_SHA256.
+THINKING_ON_SLOT_SHA256 = "4fdde1bf6f33cfcb6f5bb14be773761090006dfa8371c13d1c1e7f5b0024c435"
 PLAN_FILE = Path("full") / "plan.json"
 COST_FILE = Path("full") / "cost.json"
 COMPANION_FILE = Path("package") / "full_20261127.json"
