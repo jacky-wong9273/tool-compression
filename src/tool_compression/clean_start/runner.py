@@ -14,9 +14,11 @@ failure stops the run. The preliminary policy sends a transport failure (timeout
 dropped or incomplete read, HTTP 429 or 5xx) again with the same body at most
 twice, after 10 s and 30 s, and then stops. The full-fly policy gives the first
 try 20 s and one retry 60 s, both enforced by a timer armed when that try is
-journaled, and then skips the slot and records it in ``failures.jsonl``. Each try is its own journalled
-attempt, the ceiling is checked before each, and a failed one stays listed as
-possibly billed. Nothing else in the slot has changed by then.
+journaled, and then skips the slot and records it in ``failures.jsonl``.
+Thinking-on uses ``THINKING_ON_FULL_FLY_POLICY`` (180 s, then 300 s) and does
+not change the 20 s / 60 s policy. Each try is its own journalled attempt, the
+ceiling is checked before each, and a failed one stays listed as possibly
+billed. Nothing else in the slot has changed by then.
 
 A skipped slot writes no result line, so official scoring sees it as missing.
 When a memory prerequisite is skipped, the rest of that arm's scenario chain is
@@ -241,6 +243,24 @@ FULL_FLY_POLICY = SendPolicy(
     name="deadline-20s-retry-60s-skip",
     retry_limit=1,
     attempt_deadlines=(20.0, 60.0),
+    backoff_seconds=(0.0,),
+    status_backoff_seconds=2.0,
+    exhausted="skip",
+    skip_streak_limit=2,
+)
+# Thinking-on full fly only. The 20 s deadline was fit to thinking-off answers
+# (archived maximum 10.8 s), so a try that reached it was treated as queued.
+# Thinking mode writes a chain of thought before the answer, and the provider
+# keeps a non-streaming connection open with blank lines until the body. That
+# wait is closed by the server only after 10 minutes if inference has not
+# started, so 20 s would cut a working high-effort request. 180 s is the first
+# try and 300 s is the one retry; then the slot is skipped. This is not a
+# measured tail of this catalogue. It is longer than a 120 s client abort used
+# for short capped thinking calls, and shorter than the provider's 10-minute close.
+THINKING_ON_FULL_FLY_POLICY = SendPolicy(
+    name="deadline-180s-retry-300s-skip",
+    retry_limit=1,
+    attempt_deadlines=(180.0, 300.0),
     backoff_seconds=(0.0,),
     status_backoff_seconds=2.0,
     exhausted="skip",

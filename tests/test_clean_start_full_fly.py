@@ -1145,7 +1145,7 @@ def _no_key(monkeypatch):
 
 
 @pytest.mark.parametrize("argv, message", [
-    (["run", "--full", "--thinking", "on", "--memory-prereqs", "matched", "--ceiling-usd", "70"], "thinking off only"),
+    (["run", "--full", "--thinking", "off,on", "--memory-prereqs", "matched", "--ceiling-usd", "70"], "thinking off only"),
     (["run", "--full", "--memory-prereqs", "matched", "--ceiling-usd", "70"], "thinking off only"),
     (["run", "--full", "--thinking", "off", "--memory-prereqs", "none", "--ceiling-usd", "70"], "matched"),
     (FULL, "Jacky names"),

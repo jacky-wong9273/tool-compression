@@ -14,6 +14,7 @@ from tool_compression.clean_start.pilot import build_draw, freeze, study_dir
 from tool_compression.clean_start.pin import STUDY_ID, study_manifest
 from tool_compression.clean_start.runner import (
     FULL_FLY_POLICY,
+    THINKING_ON_FULL_FLY_POLICY,
     RETRY_LIMIT,
     OfficialBfclExecutor,
     RunStopped,
@@ -64,8 +65,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument(
         "--full",
         action="store_true",
-        help="the full in-scope catalogue, thinking off, 12,952 slots: 20 s first deadline, "
-        "one 60 s retry, then the slot is skipped and recorded in failures.jsonl",
+        help="the full in-scope catalogue, 12,952 slots. --thinking off keeps the 20 s / 60 s "
+        "policy and the $68.54 floor. --thinking on is the local thinking-on fly: 180 s / 300 s, "
+        "no dollar floor, and it refuses a thinking-off out",
     )
     run.add_argument("--live", action="store_true")
     run.add_argument("--authorize-live", action="store_true")
@@ -237,20 +239,45 @@ def _run(args) -> int:
                     file=sys.stderr,
                 )
             return 2
+    thinking_on = False
+    thinking_on_pkg = None
     if args.full:
-        if modes != ("off",):
+        if modes == ("on",):
+            thinking_on = True
+        elif modes != ("off",):
             print("refusing: --full is thinking off only", file=sys.stderr)
             return 2
         if args.memory_prereqs != "matched":
             print("refusing: --full requires --memory-prereqs matched", file=sys.stderr)
             return 2
         if args.ceiling_usd is None:
-            print("refusing: --full requires --ceiling-usd; Jacky names the full-fly ceiling", file=sys.stderr)
+            if thinking_on:
+                print(
+                    "refusing: --full --thinking on requires --ceiling-usd; there is no default",
+                    file=sys.stderr,
+                )
+            else:
+                print(
+                    "refusing: --full requires --ceiling-usd; Jacky names the full-fly ceiling",
+                    file=sys.stderr,
+                )
             return 2
         ceiling = Decimal(args.ceiling_usd)
         if ceiling <= 0:
             print("refusing: --ceiling-usd must be greater than 0", file=sys.stderr)
             return 2
+        if thinking_on:
+            from tool_compression.clean_start import thinking_on as thinking_on_pkg
+
+            try:
+                thinking_on_pkg.load_thinking_on_lock()
+            except RuntimeError as exc:
+                print(f"refusing: {exc}", file=sys.stderr)
+                return 2
+            request_problems = thinking_on_pkg.thinking_request_problems()
+            if request_problems:
+                print("refusing: " + "; ".join(request_problems), file=sys.stderr)
+                return 2
     if args.continue_from and args.resume:
         print(
             "refusing: --continue-from copies a stopped run into a new --out; it is not --resume",
@@ -325,17 +352,20 @@ def _run(args) -> int:
         except RuntimeError as exc:
             print(f"refusing: {exc}", file=sys.stderr)
             return 2
-        floor = Decimal(cost["ceiling_floor_usd"])
-        if ceiling < floor:
-            print(
-                f"refusing: --full ceiling ${ceiling} is under the ${floor} floor "
-                f"({cost['ceiling_floor_profile']} with its peak premium and hung tries); "
-                "the fly would stop before the observed-mean path finishes",
-                file=sys.stderr,
-            )
-            return 2
-        if plan_summary(build_slots(cases, modes), modes)["slot_sha256"] != full.COMMITTED_SLOT_SHA256:
-            print("refusing: full slot order is not the committed thinking-off order", file=sys.stderr)
+        if not thinking_on:
+            floor = Decimal(cost["ceiling_floor_usd"])
+            if ceiling < floor:
+                print(
+                    f"refusing: --full ceiling ${ceiling} is under the ${floor} floor "
+                    f"({cost['ceiling_floor_profile']} with its peak premium and hung tries); "
+                    "the fly would stop before the observed-mean path finishes",
+                    file=sys.stderr,
+                )
+                return 2
+        expected_slots = full.THINKING_ON_SLOT_SHA256 if thinking_on else full.COMMITTED_SLOT_SHA256
+        slot_label = "thinking-on" if thinking_on else "thinking-off"
+        if plan_summary(build_slots(cases, modes), modes)["slot_sha256"] != expected_slots:
+            print(f"refusing: full slot order is not the committed {slot_label} order", file=sys.stderr)
             return 2
         if args.live:
             problems = full.start_gate(_now(), resume=args.resume or bool(args.continue_from))
@@ -363,7 +393,18 @@ def _run(args) -> int:
         preliminary=args.preliminary,
         full=args.full,
         cost=cost,
+        thinking_on=thinking_on,
     )
+    if thinking_on:
+        for ledger in (args.continue_from, args.out) if args.continue_from else (args.out,):
+            reason = thinking_on_pkg.thinking_off_ledger_reason(ledger)
+            if reason:
+                print(
+                    f"refusing: {reason}: thinking-on will not use a thinking-off out "
+                    "(including live-53204afc and live-ae57892d)",
+                    file=sys.stderr,
+                )
+                return 2
     if args.resume or args.continue_from:
         from tool_compression.clean_start.resume import describe, inspect_resume, runs_overlap
 
@@ -415,18 +456,32 @@ def _run(args) -> int:
                 "fraction": cost["fraction"],
             }
         if args.full:
+            described = (THINKING_ON_FULL_FLY_POLICY if thinking_on else FULL_FLY_POLICY).describe()
             extra = {
                 "full": True,
                 "replicate_u": False,
                 "memory_prereqs": "matched",
-                "observed_mean_usd": cost["observed_mean_usd"],
-                "planning_upper_usd": cost["planning_upper_usd"],
-                "ceiling_floor_usd": cost["ceiling_floor_usd"],
                 "not_before_hkt": cost["not_before_hkt"],
-                "retry_policy": FULL_FLY_POLICY.describe(),
-                "read_timeout_seconds": FULL_FLY_POLICY.describe()["read_timeout_seconds"],
-                "total_deadline_seconds": FULL_FLY_POLICY.describe()["total_deadline_seconds"],
+                "retry_policy": described,
+                "read_timeout_seconds": described["read_timeout_seconds"],
+                "total_deadline_seconds": described["total_deadline_seconds"],
             }
+            if thinking_on:
+                extra["thinking_on"] = True
+                extra["ceiling_floor_applies"] = False
+            else:
+                extra = {
+                    "full": True,
+                    "replicate_u": False,
+                    "memory_prereqs": "matched",
+                    "observed_mean_usd": cost["observed_mean_usd"],
+                    "planning_upper_usd": cost["planning_upper_usd"],
+                    "ceiling_floor_usd": cost["ceiling_floor_usd"],
+                    "not_before_hkt": cost["not_before_hkt"],
+                    "retry_policy": described,
+                    "read_timeout_seconds": described["read_timeout_seconds"],
+                    "total_deadline_seconds": described["total_deadline_seconds"],
+                }
         write_plan(
             cases,
             args.out,
@@ -438,7 +493,24 @@ def _run(args) -> int:
         print(f"wrote dry plan {args.out / 'run.json'}")
         return 0
     slots = build_slots(cases, modes)
+    key_source = None
+    if thinking_on:
+        # The file is read only here, before preflight, so a key that lives in
+        # the gitignored file is visible to the same check the env var uses.
+        # The value is not printed.
+        key_source = thinking_on_pkg.apply_local_provider_key()
     problems = preflight(cases, slots, bfcl_root=args.bfcl_root)
+    if thinking_on:
+        if key_source == "rejected":
+            problems = [item for item in problems if not str(item).startswith("provider_key_missing")]
+            problems.insert(0, "provider_key_rejected: the gitignored secrets file is not a single DEEPSEEK_API_KEY")
+        elif key_source == "missing":
+            problems = [item for item in problems if not str(item).startswith("provider_key_missing")]
+            problems.insert(
+                0,
+                "provider_key_missing: set DEEPSEEK_API_KEY or studies/clean-start-usx/.secrets/deepseek_api_key",
+            )
+        problems.extend(thinking_on_pkg.thinking_on_live_gates(args.bfcl_root))
     if problems:
         for problem in problems:
             print(f"refusing before any request: {problem}", file=sys.stderr)
@@ -467,7 +539,9 @@ def _run(args) -> int:
             return 2
         resume = True
         accept_new_source = True
-    # Key read and socket use happen only after the checks above.
+    # Socket use happens only after the checks above. Thinking-on has already
+    # loaded the key into the environment when it was not set there; this read
+    # does not print it. Thinking-off still reads the variable here for the first time.
     transport = authorized_transport()
     try:
         result = execute(
@@ -481,7 +555,9 @@ def _run(args) -> int:
             identity=identity,
             resume=resume,
             retry_limit=RETRY_LIMIT if args.preliminary else 0,
-            policy=FULL_FLY_POLICY if args.full else None,
+            policy=(
+                THINKING_ON_FULL_FLY_POLICY if thinking_on else FULL_FLY_POLICY
+            ) if args.full else None,
             accept_new_source=accept_new_source,
             continue_from=continue_record,
         )
@@ -517,6 +593,7 @@ def run_identity(
     preliminary: bool = False,
     full: bool = False,
     cost: dict | None = None,
+    thinking_on: bool = False,
 ) -> dict:
     """What makes the pilot and the full run the same pipeline on different case lists."""
     from tool_compression.clean_start.editor_s import S_RULES_VERSION
@@ -563,9 +640,12 @@ def run_identity(
         identity["replicate_u"] = False
         identity["draw_sha256"] = sha256((study_dir() / PLAN_FILE).read_bytes()).hexdigest()
         identity["source_sha256"] = source_sha256()
-        identity["retry_policy"] = FULL_FLY_POLICY.name
-        identity["attempt_deadlines_seconds"] = list(FULL_FLY_POLICY.attempt_deadlines)
-        if cost is not None:
+        policy = THINKING_ON_FULL_FLY_POLICY if thinking_on else FULL_FLY_POLICY
+        identity["retry_policy"] = policy.name
+        identity["attempt_deadlines_seconds"] = list(policy.attempt_deadlines)
+        if thinking_on:
+            identity["thinking_on"] = True
+        elif cost is not None:
             identity["planning_upper_usd"] = cost["planning_upper_usd"]
             identity["ceiling_floor_usd"] = cost["ceiling_floor_usd"]
     return identity
