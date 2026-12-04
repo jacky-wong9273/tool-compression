@@ -4,7 +4,9 @@
 
 Unofficial. `official_settlement` is false. Not READY. Not an official settlement.
 
-This folder archives full-set statistical tests Jacky requested on 4 December 2026 for thinking-on and thinking-off together. The tests sit on already delivered unofficial evaluate packets. They do not start, stop, or replace a fly, and they do not change the evaluation scaffold in this repository. No interactive dashboard is included. `data/dashboard_data.json` is a tidy bundle for a later UI.
+This folder archives full-set statistical tests Jacky requested on 4 December 2026 for thinking-on and thinking-off together. The tests sit on already delivered unofficial evaluate packets. They do not start, stop, or replace a fly, and they do not change the evaluation scaffold in this repository.
+
+**Dashboard chrome, 2026-12-04 10:30:54 HKT.** Jacky accepted the official-results dashboard design (“Looks good.”). That acceptance is of the chrome and the data binding, not a new settlement. `dashboard/` reads `data/dashboard_data.json` and the CSVs beside it at load time. It does not hardcode statistical results. The study pin `official_settlement` stays false. This is not READY and it is not Official Evaluation Protocol v1.1 settlement.
 
 `REPORT.md` is the methods, results, and conclusions write-up. This README does not restate those numbers. Read the report for findings. Read the files below for the raw tables.
 
@@ -35,7 +37,18 @@ Arms are `U`, `S`, `X`, and `SX`. Directed pairs are named `A vs B` (S vs U, X v
 | `data/xfire_strata_accuracy_tests.csv` | an accuracy pair inside an X-cue stratum | Same accuracy columns as the pairwise file. `stratum` is `X_cue_present`, `X_cue_absent`, `X_cue_present_single_turn_only`, `X_cue_present_memory_kv_plus_vector`, or `X_cue_absent_excluding_memory_rec_sum`. |
 | `data/xfire_strata_token_tests.csv` | a token pair, or an independence test, inside an X-cue stratum | Rows with `pair` like `S vs U` use the savings columns. Rows with `pair` = `INDEPENDENCE_TOKENS` use the ratio and `log_interaction` columns. |
 
-`data/dashboard_data.json` repeats these tables as JSON (`datasets.*.records`) for a later dashboard. It sets top-level `official_settlement` to false and repeats that flag on each record.
+`data/dashboard_data.json` repeats these tables as JSON (`datasets.*.records`). It sets top-level `official_settlement` to false and repeats that flag on each record. The dashboard binds to that schema. A later calculation fix is a regenerated data file; the same `dashboard/` page still applies.
+
+## Open the dashboard
+
+From this folder, serve the files over HTTP. Opening `dashboard/index.html` as a `file://` URL cannot fetch the JSON.
+
+```bash
+cd studies/unofficial-on-off-stat-tests-2026-12-04
+python3 -m http.server 8765
+```
+
+Then open http://127.0.0.1:8765/dashboard/ . The page is laid out for a 1440px-wide desktop window. Every count, p-value, bound, point estimate, and the snapshot time come from the generated files (the snapshot line uses each file’s `Last-Modified` time, shown in Asia/Hong_Kong). Regenerating `data/` and reloading the page is how a corrected result appears.
 
 ## Scripts
 
