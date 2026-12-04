@@ -1,0 +1,42 @@
+# Unofficial on/off statistical tests (4 Dec 2026)
+
+Unofficial. `official_settlement` is false. Not READY. Not an official settlement.
+
+This folder archives full-set statistical tests Jacky requested on 4 December 2026 for thinking-on and thinking-off together. The tests sit on already delivered unofficial evaluate packets. They do not start, stop, or replace a fly, and they do not change the evaluation scaffold in this repository. No interactive dashboard is included. `data/dashboard_data.json` is a tidy bundle for a later UI.
+
+`REPORT.md` is the methods, results, and conclusions write-up. This README does not restate those numbers. Read the report for findings. Read the files below for the raw tables.
+
+`packet_manifest.json` lists sha256 hashes for the archived packet files. This README is not in that manifest.
+
+## Status fields
+
+Every committed JSON object that carries `official_settlement` sets it to boolean `false`. `packet_manifest.json` has `"status": "unofficial; not READY"`. `verify_result.json` also sets `not_official` and `not_ready` to true, and records the packet's own consistency check: 587 checks, 0 failed.
+
+CSV column `official_settlement` is the string `false` in `per_case_accuracy_tokens.csv` and the string `False` in the pandas-written test tables. Both mean false. No row is true.
+
+## How to read the CSVs
+
+Thinking-on and thinking-off stay in separate rows (`thinking_mode` is `on` or `off`). Do not pool them.
+
+Arms are `U`, `S`, `X`, and `SX`. Directed pairs are named `A vs B` (S vs U, X vs U, SX vs U, S vs X, S vs SX, X vs SX).
+
+| File | One row is | How to read it |
+|---|---|---|
+| `data/per_case_accuracy_tokens.csv` | one scoring case in one thinking mode (6,254 rows) | Join on `thinking_mode` + `case_id`. `category` is the scoring set. Per arm: `finished_*` (a result line exists), `correct_*` (scored on finished cases), `correct_allids_*` (a skip counts as incorrect), `prompt_tokens_*`, `output_tokens_*`, `total_tokens_*` (prompt + output; reasoning sits inside output), `bills_*`. Blank token cells are unfinished slots. `x_cue_present` / `x_fired` / `sx_x_fired` / `s_changed` and the `*_turns_*` counts record whether the presented tools differed, inferred from `tools_sha256` on sent requests. |
+| `data/accuracy_pairwise_tests.csv` | one directed pair, scope, thinking mode, and pairing rule | `delta_pp_A_minus_B` is accuracy(A) minus accuracy(B) in percentage points. `p_two_sided` is the paired McNemar exact p-value. `pairing_rule` is `all_ids` (skip = incorrect) or `both_finished`. `p_bh_fdr` is a Benjamini–Hochberg sensitivity, not the primary p-value. `low_power_flag` marks very small scopes. `scope` includes the 14 scoring sets, pooled and grouped scopes, and a few single-case sensitivity scopes. |
+| `data/token_pairwise_tests.csv` | one directed pair and scope, total tokens, both arms finished | `savings_point` = 1 − ΣT_A / ΣT_B. Positive means A used fewer tokens than B. `p_perm_one_sided_saving_gt_0` is the sign-flip permutation p-value for savings > 0. `boot_lower_95_one_sided_pct` is the one-sided 95% lower bound on that savings (the report's "p = 0.05" savings bound). `token_field` is `total_tokens`. |
+| `data/s_vs_u_15pct_tests.csv` | S vs U total-token savings against 15% | `threshold` is the comparison point. `p_one_sided_gt_threshold` tests savings above that point. `p_two_sided_equal_threshold` tests equality. |
+| `data/s_vs_u_prompt_token_tests.csv` | S vs U on input (prompt) tokens | Same savings sign as the total-token tests. The documented 10% provider-input target is a separate question; this table does not settle it. |
+| `data/independence_tokens.csv` | four-arm token interaction for one scope | Compares ΣSX/ΣU with (ΣS/ΣU)·(ΣX/ΣU). `log_interaction` is log(SX) + log(U) − log(S) − log(X). `p_two_sided` is the bootstrap p-value. |
+| `data/independence_accuracy.csv` | four-arm accuracy interaction for one scope and pairing rule | `interaction_pp` = (SX − U) − [(S − U) + (X − U)], in percentage points. `p_signflip_two_sided` is the permutation p-value. |
+| `data/xfire_summary_by_set.csv` | X-cue presence for one scope and thinking mode | `x_cue_present_cases` counts scoring cases whose presented tools contained an X cue. The flag is identical across thinking modes in this packet. |
+| `data/xfire_strata_accuracy_tests.csv` | an accuracy pair inside an X-cue stratum | Same accuracy columns as the pairwise file. `stratum` is `X_cue_present`, `X_cue_absent`, `X_cue_present_single_turn_only`, `X_cue_present_memory_kv_plus_vector`, or `X_cue_absent_excluding_memory_rec_sum`. |
+| `data/xfire_strata_token_tests.csv` | a token pair, or an independence test, inside an X-cue stratum | Rows with `pair` like `S vs U` use the savings columns. Rows with `pair` = `INDEPENDENCE_TOKENS` use the ratio and `log_interaction` columns. |
+
+`data/dashboard_data.json` repeats these tables as JSON (`datasets.*.records`) for a later dashboard. It sets top-level `official_settlement` to false and repeats that flag on each record.
+
+## Scripts
+
+`scripts/` holds the builders that produced this packet: `build_case_table.py`, `stat_tests.py`, `verify_stat_tests.py`, `make_report.py`, and `build_dashboard_data.py`. They are archived as written. Each one points at absolute paths on the machine that built the packet (`/home/box/cos/...`), including the two read-only evaluate packets named in `packet_manifest.json`. Those packets are not in this repository. These scripts are not launchers for `python -m tool_compression`.
+
+`verify_result.json` is the verifier output already produced for this packet.

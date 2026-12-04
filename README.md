@@ -31,3 +31,5 @@ python -m tool_compression groups
 ```
 
 `manifest` prints the reference pins, denominators, and the unset execution record. `inspect-suffix` reports what the handler float sentence carries after conversion. `groups` counts provisional exact-request groups for U, L, and E. None of these commands calls a model. `FLOAT_SUFFIX_INSPECTION.md` records the suffix inspection. No preparation output was regenerated: the `week1.0` implementation was checked against the pinned OpenAI completions conversion and left unchanged.
+
+`studies/unofficial-on-off-stat-tests-2026-12-04/` archives unofficial full-set statistical tests of already delivered thinking-on and thinking-off evaluate packets (requested 4 Dec 2026). `official_settlement` is false. That folder is not READY and is not an official settlement. It does not change this package's evaluation scaffold.
