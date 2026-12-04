@@ -6,7 +6,9 @@ Unofficial. `official_settlement` is false. Not READY. Not an official settlemen
 
 This folder archives full-set statistical tests Jacky requested on 4 December 2026 for thinking-on and thinking-off together. The tests sit on already delivered unofficial evaluate packets. They do not start, stop, or replace a fly, and they do not change the evaluation scaffold in this repository.
 
-**Dashboard chrome, 2026-12-04 10:30:54 HKT.** Jacky accepted the official-results dashboard design (“Looks good.”). That acceptance is of the chrome and the data binding, not a new settlement. `dashboard/` reads `data/dashboard_data.json` and the CSVs beside it at load time. It does not hardcode statistical results. The study pin `official_settlement` stays false. This is not READY and it is not Official Evaluation Protocol v1.1 settlement.
+**Dashboard chrome, 2026-12-04 10:30:54 HKT.** Jacky accepted the official-results dashboard design (“Looks good.”). That acceptance is of the chrome and the data binding, not a new settlement.
+
+**One file, 2026-12-05 ~00:14 HKT.** Jacky does not want a live multi-file page that has to be served. `dashboard.html` is the page: CSS, page logic, and the generated tables are in that one file. Open it directly. It does not need a local server, and this repository does not set up hosting. The study pin `official_settlement` stays false. This is not READY and it is not Official Evaluation Protocol v1.1 settlement.
 
 `REPORT.md` is the methods, results, and conclusions write-up. This README does not restate those numbers. Read the report for findings. Read the files below for the raw tables.
 
@@ -37,18 +39,22 @@ Arms are `U`, `S`, `X`, and `SX`. Directed pairs are named `A vs B` (S vs U, X v
 | `data/xfire_strata_accuracy_tests.csv` | an accuracy pair inside an X-cue stratum | Same accuracy columns as the pairwise file. `stratum` is `X_cue_present`, `X_cue_absent`, `X_cue_present_single_turn_only`, `X_cue_present_memory_kv_plus_vector`, or `X_cue_absent_excluding_memory_rec_sum`. |
 | `data/xfire_strata_token_tests.csv` | a token pair, or an independence test, inside an X-cue stratum | Rows with `pair` like `S vs U` use the savings columns. Rows with `pair` = `INDEPENDENCE_TOKENS` use the ratio and `log_interaction` columns. |
 
-`data/dashboard_data.json` repeats these tables as JSON (`datasets.*.records`). It sets top-level `official_settlement` to false and repeats that flag on each record. The dashboard binds to that schema. A later calculation fix is a regenerated data file; the same `dashboard/` page still applies.
+`data/dashboard_data.json` repeats these tables as JSON (`datasets.*.records`). It sets top-level `official_settlement` to false and repeats that flag on each record. `dashboard.html` is built from that file. A later calculation fix is a regenerated data file, then a rebuild of the HTML.
 
-## Open the dashboard
+## Open the page
 
-From this folder, serve the files over HTTP. Opening `dashboard/index.html` as a `file://` URL cannot fetch the JSON.
+Open `dashboard.html` in a browser. That is the whole page: no sidecar JavaScript, stylesheet, or JSON, and no local HTTP server. The same file is the object Jacky can later upload by hand. The layout keeps the accepted 1440px desktop view and reflows on narrower windows. The status banner stays readable. Counts, p-values, bounds, point estimates, and the snapshot time come from the generated files that were copied in when the HTML was built. The snapshot line is the test-table modification time, shown in Asia/Hong_Kong.
+
+## Rebuild the page
+
+From this folder, after `data/dashboard_data.json` (and the manifest, if it changed) has been regenerated:
 
 ```bash
 cd studies/unofficial-on-off-stat-tests-2026-12-04
-python3 -m http.server 8765
+python3 build_dashboard_html.py
 ```
 
-Then open http://127.0.0.1:8765/dashboard/ . The page is laid out for a 1440px-wide desktop window. Every count, p-value, bound, point estimate, and the snapshot time come from the generated files (the snapshot line uses each file’s `Last-Modified` time, shown in Asia/Hong_Kong). Regenerating `data/` and reloading the page is how a corrected result appears.
+The script reads `data/dashboard_data.json` and `packet_manifest.json`, inlines `dashboard_src/dash.css` and `dashboard_src/app.js`, and writes `dashboard.html`. Do not type statistical results into the HTML. `dashboard_src/` is the page source for that build. It is not a second site.
 
 ## Scripts
 

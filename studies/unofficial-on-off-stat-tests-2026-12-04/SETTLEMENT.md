@@ -10,7 +10,7 @@ These are the official results of those completed full-set flies. This is not RE
 - Thinking-on full-set packet: `/home/box/cos/unofficial-full-set-thinking-on-2026-12-04-0830` (not vendored in this repository)
 - Statistical tests (both thinking modes): this directory, `studies/unofficial-on-off-stat-tests-2026-12-04/` (produced at `/home/box/cos/unofficial-on-off-stat-tests-2026-12-04`)
 - Repository documentation PR (open, not merged): https://github.com/jacky-wong9273/tool-compression/pull/35
-- Dashboard of these results: `dashboard/` in this directory. Jacky accepted that chrome at 10:30:54 HKT on 4 Dec 2026 (“Looks good.”). It reads the generated tables at load time. It does not change `official_settlement`, and it is not READY. How to open it is in `README.md`.
+- Dashboard of these results: `dashboard.html` in this directory, one self-contained file. Jacky accepted that chrome at 10:30:54 HKT on 4 Dec 2026 (“Looks good.”). On 2026-12-05 ~00:14 HKT he asked for this single file instead of a page that has to be served. Open the HTML file. Rebuild it with `python3 build_dashboard_html.py` after the data files change. He will place the file on Backblaze B2 later. It does not change `official_settlement`, and it is not READY.
 
 The folder names and earlier report banners still say unofficial because that is how the packets were produced. This note records the later acceptance. Headline numbers are unchanged.
 

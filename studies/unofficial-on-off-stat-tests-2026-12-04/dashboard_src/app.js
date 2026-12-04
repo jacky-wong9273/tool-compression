@@ -1,11 +1,7 @@
-/* Results dashboard. Every statistical value is read from
-   ../data/dashboard_data.json (and file timestamps / packet_manifest.json).
-   Do not put result literals in this file. */
+/* Page logic for the single-file dashboard. The builder inlines this script
+   and the generated tables. Do not put result literals in this file. */
 (function () {
   "use strict";
-
-  const DATA_URL = new URL("../data/dashboard_data.json", window.location.href);
-  const MANIFEST_URL = new URL("../packet_manifest.json", window.location.href);
   // Chart windows from the accepted frames. Marks outside them clip; the text cell keeps the full value.
   const SCALE_15 = { min: -20, max: 45 };
   const SCALE_IND = { min: -40, max: 65 };
@@ -1341,6 +1337,7 @@
           <section><h2>Status pin, from the generated file</h2>
             <p>dashboard_data.json <span class="mono">official_settlement</span> is <b>${esc(pin)}</b>. packet_manifest.json <span class="mono">official_settlement</span> is <b>${esc(manifestPin)}</b>. Distinct values on loaded rows: ${esc(D.settlementValues.join(", ") || "—")}.</p>
             <p>Official results of these completed flies. This study is not Official Evaluation Protocol v1.1. The banner does not read a not-official flag or a folder name. Not READY. Not a published paper. Personal study, not a product.</p>
+            <p>This view is one HTML file. The tables in it were copied from the generated packet when that file was built. After the data files change, run <span class="mono">build_dashboard_html.py</span> again.</p>
           </section>
           <section><h2>Files this view loaded</h2>
             <table><thead><tr><th>Dataset</th><th>Path</th><th>Rows</th><th>sha256 from the packet manifest</th></tr></thead><tbody>${fileRows}</tbody></table>
@@ -1396,7 +1393,7 @@
     else html = renderMethods();
     main.innerHTML = html;
     const src = document.getElementById("src");
-    if (src && window.__sourceLine) src.textContent = window.__sourceLine;
+    if (src && window.__SNAPSHOT) src.textContent = window.__SNAPSHOT;
     if (state.view === "tokens" && state.popOpen && state.sel) openPop();
     else pop.hidden = true;
     const selectedBtn = main.querySelector("td.cellsel button");
@@ -1414,6 +1411,8 @@
     const table = cell.closest("table").getBoundingClientRect();
     pop.style.maxHeight = "";
     pop.style.overflow = "";
+    pop.style.width = "";
+    if (window.innerWidth < 760) pop.style.width = Math.max(240, window.innerWidth - 16) + "px";
     const pw = pop.offsetWidth || 372;
     const ph = pop.offsetHeight || 280;
     const gap = 10;
@@ -1544,57 +1543,22 @@
     pop.hidden = true;
   });
 
-  function fmtHKT(date) {
-    const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Hong_Kong",
-      day: "numeric", month: "short", year: "numeric",
-      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(date);
-    const g = (t) => (parts.find((p) => p.type === t) || {}).value || "";
-    return `${g("day")} ${g("month")} ${g("year")} ${g("hour")}:${g("minute")} HKT`;
+  function readEmbedded(id) {
+    const el = document.getElementById(id);
+    if (!el || !el.textContent.trim()) throw new Error("This file has no embedded " + id + ".");
+    return JSON.parse(el.textContent);
   }
 
-  async function sourceLine(raw) {
-    const urls = [];
-    Object.values(raw.datasets).forEach((ds) => {
-      if (!ds.source_csv || ds.source_csv.endsWith("per_case_accuracy_tokens.csv")) return;
-      urls.push(new URL("../" + ds.source_csv, window.location.href));
-    });
-    urls.push(DATA_URL);
-    let best = null;
-    await Promise.all(urls.map(async (url) => {
-      try {
-        const res = await fetch(url, { method: "HEAD", cache: "no-store" });
-        const lm = res.headers.get("Last-Modified");
-        if (!lm) return;
-        const t = new Date(lm);
-        if (!Number.isFinite(t.getTime())) return;
-        const perCase = String(url.pathname).endsWith("per_case_accuracy_tokens.csv");
-        const bundle = String(url.pathname).endsWith("dashboard_data.json");
-        const rank = perCase || bundle ? 0 : 1;
-        if (!best || rank > best.rank || (rank === best.rank && t > best.t)) best = { t, rank };
-      } catch (e) { /* timestamp stays unbound */ }
-    }));
-    window.__sourceLine = best ? `Snapshot of generated data, ${fmtHKT(best.t)}` : "Snapshot of generated data";
+  function boot() {
     const src = document.getElementById("src");
-    if (src) src.textContent = window.__sourceLine;
-  }
-
-  async function boot() {
-    main.innerHTML = `<div class="loading">Loading generated tables…</div>`;
+    window.__SNAPSHOT = src && src.textContent.trim() ? src.textContent.trim() : "Snapshot of generated data";
     try {
-      const res = await fetch(DATA_URL, { cache: "no-store" });
-      if (!res.ok) throw new Error(res.status + " " + res.statusText);
-      packet = await res.json();
-      try {
-        const m = await fetch(MANIFEST_URL, { cache: "no-store" });
-        if (m.ok) manifest = await m.json();
-      } catch (e) { manifest = null; }
+      packet = readEmbedded("packet");
+      try { manifest = readEmbedded("manifest"); } catch (e) { manifest = null; }
       build(packet);
       render();
-      sourceLine(packet);
     } catch (err) {
-      main.innerHTML = `<div class="err"><b>The generated tables did not load.</b><p>${esc(err.message)}</p><p>Open this page from a static server so it can read the files next to it. From the study folder:</p><p><code>python3 -m http.server 8765</code></p><p>Then open <code>http://127.0.0.1:8765/dashboard/</code>. A file:// address cannot fetch the JSON.</p></div>`;
+      main.innerHTML = `<div class="err"><b>The generated tables are not in this file.</b><p>${esc(err.message)}</p><p>From the study folder, rebuild the page:</p><p><code>python3 build_dashboard_html.py</code></p><p>Then open <code>dashboard.html</code>. It does not need a local server.</p></div>`;
     }
   }
   boot();
