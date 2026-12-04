@@ -1,5 +1,7 @@
 # Unofficial statistical hypothesis tests: thinking-on and thinking-off full sets
 
+**Acceptance, 2026-12-04 ~10:16 HKT.** Jacky accepted these as the official results of the completed full-set flies. The study pin `official_settlement` remains false (this study is not Evaluation Protocol v1.1 and does not extend it). This is not READY. The folder name and the unofficial banner below are historical; the numbers are unchanged. See `SETTLEMENT.md`.
+
 **official_settlement is false. This is unofficial analytics. It is not official settlement and not READY.** Nothing was started, stopped, resumed, continued-from, or merged. Neither live fly out was written, and no worktree `src/` was changed. The delivered thinking-on packet (`/home/box/cos/unofficial-full-set-thinking-on-2026-12-04-0830`), the delivered thinking-off packet (`/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226`) and the mid-fly 12-set packet were read only and not overwritten. Nothing was pushed to git, no PR was opened, and no dashboard UI was built in this pass.
 
 Thinking-on and thinking-off are reported as two parallel versions. They are never mixed in one unlabeled table.

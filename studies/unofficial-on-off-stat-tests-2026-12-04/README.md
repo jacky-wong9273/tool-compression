@@ -1,5 +1,7 @@
 # Unofficial on/off statistical tests (4 Dec 2026)
 
+**Acceptance, 2026-12-04 ~10:16 HKT.** Jacky accepted these as the official results of the completed thinking-on and thinking-off full-set flies, including the statistical tests in this folder. The study pin `official_settlement` remains false: this study is not Evaluation Protocol v1.1 and does not extend it. This is not READY. The folder name and the earlier unofficial banners are historical. The numbers are unchanged. See `SETTLEMENT.md`.
+
 Unofficial. `official_settlement` is false. Not READY. Not an official settlement.
 
 This folder archives full-set statistical tests Jacky requested on 4 December 2026 for thinking-on and thinking-off together. The tests sit on already delivered unofficial evaluate packets. They do not start, stop, or replace a fly, and they do not change the evaluation scaffold in this repository. No interactive dashboard is included. `data/dashboard_data.json` is a tidy bundle for a later UI.
