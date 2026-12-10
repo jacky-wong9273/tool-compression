@@ -28,7 +28,7 @@
 ## 2. Locked Statistical Methods
 
 - **14 scoring sets & 6 directed pairs (`A vs B`):** `S vs U`, `X vs U`, `SX vs U`, `S vs X`, `S vs SX`, `X vs SX`. Thinking-on and thinking-off are analyzed separately and never pooled together.
-- **Weighted total:** `POOLED_ALL_SCORING` is the pooled set of all `3,127` scoring questions, weighted by set size (not an equal-weight-per-set average).
+- **Pooled weighting (`POOLED_ALL_SCORING`):** Pools all scoring questions rather than averaging set rows equally. **Pooled accuracy is weighted by set size (question count)**, whereas **pooled token savings (`1 − ΣT_A / ΣT_B`) is a ratio of token sums and therefore weighted by baseline token mass (`ΣT_B`)**, not by question count.
 - **Accuracy (two-sided):** Paired McNemar exact test on discordant case pairs; `Δ = accuracy(A) − accuracy(B)` in percentage points (pp). Thinking-off reports two pairing rules side by side: `all_ids` (skip counts as incorrect; pooled `N = 3,127`, the **headline**) and `both_finished` (`N = 3,097` for `S vs U` and `X vs U`; `N = 3,096` for `SX vs U`; `N = 3,126` for `S vs SX` and `X vs SX`; `N = 3,127` for `S vs X`).
 - **Tokens (one-sided, `H1: savings > 0`):**
   - Estimand: `savings = 1 − ΣT_A / ΣT_B` (ratio of cohort means on cases where both arms finished; positive means arm `A` used fewer tokens than arm `B`). `total_tokens = prompt_tokens + output_tokens` (reasoning tokens sit inside `output_tokens`).
@@ -67,7 +67,7 @@ An independent recomputation was performed directly from [`data/per_case_accurac
 
 ### 4.1 Pooled Accuracy (Two-Sided McNemar Exact; Weighted by Set Size)
 
-**No pooled pairwise accuracy difference is statistically significant at `p < 0.05` in either thinking mode.**
+**On the headline pooled scope (`POOLED_ALL_SCORING`), no pairwise accuracy difference is statistically significant at `p < 0.05` in either thinking mode** (thinking-on `N = 3,127`; thinking-off `all_ids` `N = 3,127` and pairwise `both_finished` `N = 3,096–3,127`).
 
 | Mode & rule | Pair (A vs B) | n | A correct | B correct | Δ pp (A−B) | Disc. A✓B✗ / A✗B✓ | McNemar p | BH q (sens.) |
 |---|---|---|---|---|---|---|---|---|
@@ -89,6 +89,8 @@ An independent recomputation was performed directly from [`data/per_case_accurac
 | Thinking-off (`both_finished`) | S vs X | 3,127 | 2,195/3,127 (70.20%) | 2,212/3,127 (70.74%) | -0.54 | 148/165 | 0.3658 | 1.0000 |
 | Thinking-off (`both_finished`) | S vs SX | 3,126 | 2,195/3,126 (70.22%) | 2,226/3,126 (71.21%) | -0.99 | 112/143 | 0.0601 | 0.5407 |
 | Thinking-off (`both_finished`) | X vs SX | 3,126 | 2,212/3,126 (70.76%) | 2,226/3,126 (71.21%) | -0.45 | 151/165 | 0.4646 | 1.0000 |
+
+- **Thinking-off four-arm complete-case sensitivity (`POOLED_FOUR_ARM_COMPLETE_CASE`, `N = 3,096`):** Under this sensitivity scope (which omits any case skipped on *any* of the four arms), `S vs SX` is `-1.10 pp` (`2,182/3,096` vs `2,216/3,096`, discordant `109/143`), raw `p = 0.0374`, which does **not** survive Benjamini–Hochberg adjustment (`BH q = 0.3030` in the `all_ids` family; `0.3627` in the `both_finished` family). That shift comes from dropping the `30` `memory_rec_sum` cases skipped by `U`, where `S` and `SX` both finished and had discordant pairs `3` to `0` in `S`'s favour (`10` both correct, `17` both wrong). The pairwise `S vs SX` test that retains every case both arms finished (`POOLED_ALL_SCORING`, `both_finished`, `n = 3,126`) yields `-0.99 pp` (`112/143`), raw `p = 0.0601` (`BH q = 0.5407`). All other five pairs on `POOLED_FOUR_ARM_COMPLETE_CASE` have `p ≥ 0.2991`.
 
 ### 4.2 Set-Level Accuracy Contrasts with Raw `p < 0.05`
 
@@ -117,7 +119,7 @@ Set-level differences concentrate in the memory sets (and one nominal multi-turn
 | Thinking-off | `memory_rec_sum` | `all_ids` | X vs SX | 155 | 105/155 | 119/155 | -9.03 | 8/22 | 0.0161 | 0.2257 |
 | Thinking-off | `memory_rec_sum` | `both_finished` | X vs SX | 155 | 105/155 | 119/155 | -9.03 | 8/22 | 0.0161 | 0.2540 |
 
-### 4.3 Pooled Token Savings (One-Sided `H1: savings > 0`; Bound at `p = 0.05` Shown First)
+### 4.3 Pooled Token Savings (One-Sided `H1: savings > 0`; Weighted by Baseline Token Mass; Bound at `p = 0.05` Shown First)
 
 Positive savings means arm `A` used fewer total tokens (`prompt + output`, reasoning inside `output`) than arm `B`. In both modes, `S` reliably saves tokens relative to `U` (`p < 0.0001`, Monte Carlo `1 / 10,001`), with conservative `p = 0.05` bounds of **+14.47%** (thinking-on) and **+14.87%** (thinking-off pairwise `n=3,097`; **+14.92%** four-arm complete-case `n=3,096`), and point estimates of **+17.19%** and **+16.50%**.
 
@@ -141,6 +143,19 @@ Positive savings means arm `A` used fewer total tokens (`prompt + output`, reaso
 | Thinking-off (`POOLED_FOUR_ARM_COMPLETE_CASE`) | S vs X | 3,096 | **+16.19%** | +17.77% | [+15.88%, +19.49%] | <0.0001 | 0.0003 |
 | Thinking-off (`POOLED_FOUR_ARM_COMPLETE_CASE`) | S vs SX | 3,096 | **-0.77%** | +0.67% | [-0.98%, +2.56%] | 0.2667 | 0.4733 |
 | Thinking-off (`POOLED_FOUR_ARM_COMPLETE_CASE`) | X vs SX | 3,096 | **-23.26%** | -20.79% | [-23.76%, -17.77%] | 1.0000 | 1.0000 |
+
+**Token-mass weighting (vs set-size case weighting):** Because token savings is a ratio of summed tokens (`1 − ΣT_A / ΣT_B`), pooled token savings follow baseline token mass (`ΣT_U`) rather than question count. On thinking-on, single-turn accounts for **59.5%** of cases (`1,862/3,127`) but only **2.7%** of `U` tokens, whereas multi-turn is **25.6%** of cases (`800/3,127`) and **91.8%** of `U` tokens — so the pooled `S vs U` point saving (`+17.19%`) tracks multi-turn (`+17.30%`), not single-turn (`+2.62%`). The same concentration holds in thinking-off (**92.7%** multi-turn vs **3.7%** single-turn of paired `U` tokens; `+16.50%` pooled vs `+17.29%` multi-turn).
+
+| Mode | Group (`S vs U`) | Paired n (% of cases) | U tokens (% of U mass) | Bound at p=0.05 | Point estimate |
+|---|---|---|---|---|---|
+| Thinking-on | Single-turn (`GROUP_single_turn`) | 1,862 (59.5%) | 2,388,559 (2.7%) | **+2.14%** | +2.62% |
+| Thinking-on | Multi-turn (`GROUP_multi_turn`) | 800 (25.6%) | 81,392,954 (91.8%) | **+14.48%** | +17.30% |
+| Thinking-on | Memory (`GROUP_memory`) | 465 (14.9%) | 4,906,702 (5.5%) | **+5.72%** | +22.44% |
+| Thinking-on | **`POOLED_ALL_SCORING`** | **3,127 (100.0%)** | **88,688,215 (100.0%)** | **+14.47%** | **+17.19%** |
+| Thinking-off | Single-turn (`GROUP_single_turn`) | 1,862 (60.1%) | 2,207,398 (3.7%) | **+3.06%** | +3.15% |
+| Thinking-off | Multi-turn (`GROUP_multi_turn`) | 800 (25.8%) | 55,096,671 (92.7%) | **+15.57%** | +17.29% |
+| Thinking-off | Memory (`GROUP_memory`) | 435 (14.0%) | 2,127,395 (3.6%) | **+5.07%** | +9.85% |
+| Thinking-off | **`POOLED_ALL_SCORING`** | **3,097 (100.0%)** | **59,431,464 (100.0%)** | **+14.87%** | **+16.50%** |
 
 ### 4.4 `S vs U` Total-Token Savings Across All 14 Scoring Sets
 
@@ -198,28 +213,28 @@ Positive savings means arm `A` used fewer total tokens (`prompt + output`, reaso
 
 ### 5.2 `X`-Cue Presence (`tools_sha256`) and `S vs X` Stratified Results
 
-The `x_cue_present` flag (inferred from `tools_sha256` on sent requests, identical across thinking modes for all `3,127` IDs) records whether an `X` cue was present in presented tools, **not** whether the model acted on it. Overall, `X` cued **`338 / 3,127` (`10.8%`)** of scoring IDs (`155/155` in `memory_kv`, `155/155` in `memory_vector`, `0/155` in `memory_rec_sum`, `0/800` in multi-turn, and `28` across single-turn sets), while `S` changed tools on `3,127 / 3,127` known cases (`100%`).
+The `x_cue_present` flag (inferred from `tools_sha256` on sent requests, identical across thinking modes for all `3,127` IDs) records whether an `X` cue was present in presented tools, **not** whether the model acted on it. Overall, `X` cued **`338 / 3,127` (`10.8%`)** of scoring IDs (`155/155` in `memory_kv`, `155/155` in `memory_vector`, `0/155` in `memory_rec_sum`, `0/800` in multi-turn, and `28` across single-turn sets) in both modes. By contrast, `s_changed` (`tools_sha256(S) != tools_sha256(U)`) differs across modes because `U` skipped `30` `memory_rec_sum` cases in thinking-off: `S` changed tools on **`3,127 / 3,127`** scoring cases in thinking-on (`155 / 155` in `memory_rec_sum`), and on **`3,097 / 3,127`** scoring cases (**`3,097 / 3,097` known**) in thinking-off (`125 / 155`, `125 / 125` known in `memory_rec_sum`).
 
 <details>
-<summary>Per-set X-cue presence counts (`xfire_summary_by_set.csv`, identical across thinking-on and thinking-off)</summary>
+<summary>Per-set X-cue presence (identical across modes) and S-changed counts by thinking mode (`xfire_summary_by_set.csv`)</summary>
 
-| Set | Scoring n | X cue present | S changed (known) |
-|---|---|---|---|
-| `multiple` | 200 | 4/200 (2.0%) | 200/200 |
-| `parallel_multiple` | 200 | 3/200 (1.5%) | 200/200 |
-| `live_multiple` | 1,053 | 13/1,053 (1.2%) | 1,053/1,053 |
-| `live_parallel` | 2 | 0/2 (0.0%) | 2/2 |
-| `live_parallel_multiple` | 24 | 0/24 (0.0%) | 24/24 |
-| `live_irrelevance` | 372 | 8/372 (2.2%) | 372/372 |
-| `live_relevance` | 11 | 0/11 (0.0%) | 11/11 |
-| `multi_turn_base` | 200 | 0/200 (0.0%) | 200/200 |
-| `multi_turn_miss_func` | 200 | 0/200 (0.0%) | 200/200 |
-| `multi_turn_miss_param` | 200 | 0/200 (0.0%) | 200/200 |
-| `multi_turn_long_context` | 200 | 0/200 (0.0%) | 200/200 |
-| `memory_kv` | 155 | 155/155 (100.0%) | 155/155 |
-| `memory_vector` | 155 | 155/155 (100.0%) | 155/155 |
-| `memory_rec_sum` | 155 | 0/155 (0.0%) | 155/155 |
-| **`POOLED_ALL_SCORING`** | 3,127 | 338/3,127 (10.8%) | 3,127/3,127 |
+| Set | Scoring n | X cue present (on = off) | S changed (on: changed/known) | S changed (off: changed/known of n) |
+|---|---|---|---|---|
+| `multiple` | 200 | 4/200 (2.0%) | 200/200 | 200/200 |
+| `parallel_multiple` | 200 | 3/200 (1.5%) | 200/200 | 200/200 |
+| `live_multiple` | 1,053 | 13/1,053 (1.2%) | 1,053/1,053 | 1,053/1,053 |
+| `live_parallel` | 2 | 0/2 (0.0%) | 2/2 | 2/2 |
+| `live_parallel_multiple` | 24 | 0/24 (0.0%) | 24/24 | 24/24 |
+| `live_irrelevance` | 372 | 8/372 (2.2%) | 372/372 | 372/372 |
+| `live_relevance` | 11 | 0/11 (0.0%) | 11/11 | 11/11 |
+| `multi_turn_base` | 200 | 0/200 (0.0%) | 200/200 | 200/200 |
+| `multi_turn_miss_func` | 200 | 0/200 (0.0%) | 200/200 | 200/200 |
+| `multi_turn_miss_param` | 200 | 0/200 (0.0%) | 200/200 | 200/200 |
+| `multi_turn_long_context` | 200 | 0/200 (0.0%) | 200/200 | 200/200 |
+| `memory_kv` | 155 | 155/155 (100.0%) | 155/155 | 155/155 |
+| `memory_vector` | 155 | 155/155 (100.0%) | 155/155 | 155/155 |
+| `memory_rec_sum` | 155 | 0/155 (0.0%) | 155/155 | 125/125 of 155 |
+| **`POOLED_ALL_SCORING`** | 3,127 | 338/3,127 (10.8%) | 3,127/3,127 | 3,097/3,097 of 3,127 |
 
 </details>
 
@@ -257,9 +272,9 @@ At the **pooled** level in both modes, neither tokens (log-ratio multiplicative 
 ## 6. Mandatory Caveats Retained in the Official Record
 
 1. **One-case outlier on thinking-on `memory_vector`:** `S vs U` `+40.15%` is driven by a single case, **`memory_vector_98-student-18`** (`U`: 9 billed calls, `644,925` total tokens [`641,375` prompt + `3,550` output] vs `S`: 2 billed calls, `6,181` total tokens [`5,972` prompt + `209` output]). Excluding that case drops `S vs U` saving to **`+13.20%`** (`p = 0.1055`, not significant; `p = 0.05` bound `-3.67%`). **Use the reported `p = 0.05` lower bound (`+1.85%`), not 40%.**
-2. **Pooled `S vs U` benchmark:** The `p = 0.05` conservative lower bounds are **`+14.47%`** (thinking-on) and **`+14.87%`** (thinking-off pairwise `n=3,097`; **`+14.92%`** four-arm complete-case `n=3,096`); point estimates are **`17.19%`** and **`16.50%`**.
+2. **Pooled `S vs U` benchmark & token-mass weighting:** The `p = 0.05` conservative lower bounds are **`+14.47%`** (thinking-on) and **`+14.87%`** (thinking-off pairwise `n=3,097`; **`+14.92%`** four-arm complete-case `n=3,096`); point estimates are **`17.19%`** and **`16.50%`**. Pooled token savings follow baseline token mass (`ΣT_U`) rather than question count: multi-turn supplies **`91.8%`** of `U` tokens on thinking-on (`92.7%` on thinking-off) while single-turn supplies **`2.7%`** (`3.7%` on thinking-off), so pooled savings track multi-turn (`+17.30%` on / `+17.29%` off) rather than single-turn (`+2.62%` on / `+3.15%` off).
 3. **Thinking-off skips & denominators:** Thinking-off unique finished is **`12,913` of `12,952`**, with **`39` skips** (including 30 `memory_rec_sum` scoring questions never run on `U` after `memory_rec_sum_prereq_2-customer-2` `U` skipped, and `multi_turn_miss_func_178` `SX`). The preferred complete-case token denominator is **`N = 3,096`**. Under `all_ids` (headline `N = 3,127`), skips count as incorrect.
-4. **No pooled pairwise accuracy difference is significant** in either thinking mode.
+4. **Headline pooled accuracy:** On `POOLED_ALL_SCORING`, no pairwise accuracy difference is statistically significant at `p < 0.05` in either mode (`S vs SX` pairwise `both_finished` `n = 3,126` has `p = 0.0601`). On the thinking-off four-arm complete-case sensitivity (`POOLED_FOUR_ARM_COMPLETE_CASE`, `N = 3,096`), `S vs SX` is `−1.10 pp`, raw `p = 0.0374` (`BH q = 0.3030` / `0.3627`), caused by omitting the 30 `U`-skipped `memory_rec_sum` cases where `S` vs `SX` is `3` to `0` discordant in `S`'s favour.
 5. **Tiny-N low-power sets:** `live_parallel` (`N = 2`) and `live_relevance` (`N = 11`) have almost no statistical power.
 6. **Tiny-N bootstrap artifact:** Thinking-on `live_parallel` token independence `p = 0.0002` (`N = 2`) is a tiny-N bootstrap artifact and must not be interpreted as evidence.
 7. **Multiplicity:** Raw p-values are primary; BH/FDR is a sensitivity only.
