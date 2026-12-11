@@ -76,7 +76,18 @@ def clean_json_val(v):
     return v
 
 
-def independent_recompute_succeeded_post_retry(mode: str) -> dict:
+def flatten_tokens(val: object) -> list[int]:
+    if isinstance(val, int):
+        return [val]
+    if isinstance(val, list):
+        out: list[int] = []
+        for item in val:
+            out.extend(flatten_tokens(item))
+        return out
+    raise ValueError(f"Unexpected BFCL token structure: {val!r}")
+
+
+def independent_recompute_succeeded_post_retry(mode: str, eval_out: Path | None = None) -> dict:
     root = PACK[mode] / f"thinking-{mode}"
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
     cat_ids = {
@@ -84,61 +95,76 @@ def independent_recompute_succeeded_post_retry(mode: str) -> dict:
         for c in plan["categories"]
         if c["category"] in CATS
     }
-    eval_out = RETRY_DIR / "eval-out"
+    scoring = {cid for ids in cat_ids.values() for cid in ids}
+    resolved_eval_out = eval_out if eval_out is not None else (RETRY_DIR / "eval-out")
     retry_bills = RETRY_DIR / "inputs" / "retry39-live" / "bills.jsonl"
 
     out = {}
     for arm in ARMS:
         model = f"deepseek-flash-thinking-{mode}-{arm}"
-        fin = set()
-        for f in glob.glob(str(root / "result" / model / "**" / "BFCL_v4_*_result.json"), recursive=True):
+        res_by_cat: dict[str, dict[str, dict]] = {}
+        for f in sorted(glob.glob(str(root / "result" / model / "**" / "BFCL_v4_*_result.json"), recursive=True)):
             cat = Path(f).name[len("BFCL_v4_"):-len("_result.json")]
             if cat in CATS:
-                fin |= {r["id"] for r in jl(Path(f))}
+                res_by_cat[cat] = {r["id"]: r for r in jl(Path(f))}
         if mode == "off":
-            for f in glob.glob(str(eval_out / "result" / model / "**" / "BFCL_v4_*_result.json"), recursive=True):
+            for f in sorted(glob.glob(str(resolved_eval_out / "result" / model / "**" / "BFCL_v4_*_result.json"), recursive=True)):
                 cat = Path(f).name[len("BFCL_v4_"):-len("_result.json")]
                 if cat in CATS:
-                    fin |= {r["id"] for r in jl(Path(f))}
+                    res_by_cat[cat] = {r["id"]: r for r in jl(Path(f))}
 
         inc = {}
-        for f in glob.glob(str(root / "score" / model / "**" / "BFCL_v4_*_score.json"), recursive=True):
+        for f in sorted(glob.glob(str(root / "score" / model / "**" / "BFCL_v4_*_score.json"), recursive=True)):
             cat = Path(f).name[len("BFCL_v4_"):-len("_score.json")]
             if cat in CATS:
                 rows = jl(Path(f))
                 inc[cat] = (rows[0], {r["id"] for r in rows[1:]})
         if mode == "off":
-            for f in glob.glob(str(eval_out / "score" / model / "**" / "BFCL_v4_*_score.json"), recursive=True):
+            for f in sorted(glob.glob(str(resolved_eval_out / "score" / model / "**" / "BFCL_v4_*_score.json"), recursive=True)):
                 cat = Path(f).name[len("BFCL_v4_"):-len("_score.json")]
                 if cat in CATS:
                     rows = jl(Path(f))
                     inc[cat] = (rows[0], {r["id"] for r in rows[1:]})
 
-        by_case_sess: dict[str, dict[tuple[int, int], list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+        by_case_sess: dict[str, dict[tuple[int, int], list[dict]]] = defaultdict(lambda: defaultdict(list))
         bill_files = [(0, root / "bills.jsonl")] + ([(1, retry_bills)] if mode == "off" else [])
         for src_rank, bf in bill_files:
             for b in jl(bf):
-                if b["arm"] == arm:
-                    s_rec = by_case_sess[b["case_id"]][(src_rank, int(b["session"]))]
-                    s_rec[0] += int(b["prompt_tokens"])
-                    s_rec[1] += int(b["output_tokens"])
-        bills = defaultdict(lambda: [0, 0])
-        for cid, smap in by_case_sess.items():
-            bills[cid] = smap[max(smap.keys())]
+                if b["arm"] == arm and b["case_id"] in scoring:
+                    by_case_sess[b["case_id"]][(src_rank, int(b["session"]))].append(b)
 
         for cat, ids in cat_ids.items():
             ids_s = set(ids)
-            fin_ids = ids_s & fin
+            rmap = res_by_cat[cat]
+            fin_ids = ids_s & set(rmap.keys())
             header, bad = inc[cat]
             correct = len(fin_ids - bad)
+            tot_tok_fin = 0
+            prm_tok_fin = 0
+            for cid in fin_ids:
+                robj = rmap[cid]
+                in_seq = flatten_tokens(robj["input_token_count"])
+                out_seq = flatten_tokens(robj["output_token_count"])
+                smap = by_case_sess[cid]
+                matched = [
+                    sk for sk, blist in sorted(smap.items())
+                    if [int(x["prompt_tokens"]) for x in blist] == in_seq
+                    and [int(x["output_tokens"]) for x in blist] == out_seq
+                ]
+                if len(matched) != 1 or matched[0] != max(smap.keys()):
+                    raise SystemExit(
+                        f"BFCL sequence-binding failure for {mode} {cid} {arm}: matched={matched}, sessions={sorted(smap.keys())}"
+                    )
+                prm_tok_fin += sum(in_seq)
+                tot_tok_fin += sum(in_seq) + sum(out_seq)
             out[(cat, arm)] = {
                 "catalog": len(ids_s),
                 "finished": len(fin_ids),
                 "correct": correct,
                 "header_correct": int(header["correct_count"]),
                 "header_total": int(header["total_count"]),
-                "total_tokens_finished": sum(sum(bills[c]) for c in fin_ids),
-                "prompt_tokens_finished": sum(bills[c][0] for c in fin_ids),
+                "total_tokens_finished": tot_tok_fin,
+                "prompt_tokens_finished": prm_tok_fin,
             }
     return out
 

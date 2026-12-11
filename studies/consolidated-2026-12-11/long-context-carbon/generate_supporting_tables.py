@@ -12,6 +12,7 @@ official_settlement = False on all rows. Not READY, not official results.
 """
 from __future__ import annotations
 
+import glob
 import hashlib
 import json
 import math
@@ -27,7 +28,9 @@ OUT_DIR = HERE / "tables"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 RAW_CSV = STUDY_DIR / "raw-data" / "per_case_accuracy_tokens.csv"
-RETRY_BILLS = STUDY_DIR / "retry-score-2026-12-11" / "inputs" / "retry39-live" / "bills.jsonl"
+RETRY_DIR = STUDY_DIR / "retry-score-2026-12-11"
+RETRY_BILLS = RETRY_DIR / "inputs" / "retry39-live" / "bills.jsonl"
+EVAL_OUT = RETRY_DIR / "eval-out"
 PACKETS = {
     "on": Path("/home/box/cos/unofficial-full-set-thinking-on-2026-12-04-0830/thinking-on"),
     "off": Path("/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off"),
@@ -113,10 +116,43 @@ def locked_token_stats(sub: pd.DataFrame, a: str, b: str, key: str, field: str =
     }
 
 
+def flatten_tokens(val: object) -> list[int]:
+    if isinstance(val, int):
+        return [val]
+    if isinstance(val, list):
+        out: list[int] = []
+        for item in val:
+            out.extend(flatten_tokens(item))
+        return out
+    raise ValueError(f"Unexpected BFCL token structure: {val!r}")
+
+
 def load_succeeded_t0s0_and_traces(scoring_ids: set[str]) -> dict:
-    """Select strictly the succeeded session's bills (latest source_rank, highest session)."""
+    """Select strictly the BFCL result-sequence-bound succeeded session's bills."""
     out = {}
     for mode, root in PACKETS.items():
+        expected_seqs: dict[tuple[str, str], tuple[list[int], list[int]]] = {}
+        for arm in ("U", "S", "X", "SX"):
+            model = f"deepseek-flash-thinking-{mode}-{arm}"
+            rfiles = sorted(glob.glob(str(root / "result" / model / "**" / "BFCL_v4_*_result.json"), recursive=True))
+            if mode == "off":
+                rfiles += sorted(glob.glob(str(EVAL_OUT / "result" / model / "**" / "BFCL_v4_*_result.json"), recursive=True))
+            for rf in rfiles:
+                cat = Path(rf).name[len("BFCL_v4_"):-len("_result.json")]
+                if cat not in CATS:
+                    continue
+                with Path(rf).open(encoding="utf-8") as fh:
+                    for line in fh:
+                        if not line.strip():
+                            continue
+                        robj = json.loads(line)
+                        cid = robj["id"]
+                        if cid in scoring_ids:
+                            expected_seqs[(cid, arm)] = (
+                                flatten_tokens(robj["input_token_count"]),
+                                flatten_tokens(robj["output_token_count"]),
+                            )
+
         by_sess = defaultdict(lambda: defaultdict(list))
         sources = [(0, root / "bills.jsonl")] + ([(1, RETRY_BILLS)] if mode == "off" else [])
         for srank, bp in sources:
@@ -129,12 +165,22 @@ def load_succeeded_t0s0_and_traces(scoring_ids: set[str]) -> dict:
                     if cid not in scoring_ids:
                         continue
                     by_sess[(cid, r["arm"])][(srank, int(r["session"]))].append(
-                        ((int(r["turn"]), int(r["step"])), int(r["prompt_tokens"]))
+                        ((int(r["turn"]), int(r["step"])), int(r["prompt_tokens"]), int(r["output_tokens"]))
                     )
         first_t0s0 = defaultdict(dict)
         traces = defaultdict(dict)
         for (cid, arm), smap in by_sess.items():
-            succ = smap[max(smap.keys())]
+            in_seq, out_seq = expected_seqs[(cid, arm)]
+            matched = [
+                sk for sk, blist in sorted(smap.items())
+                if [x[1] for x in blist] == in_seq and [x[2] for x in blist] == out_seq
+            ]
+            if len(matched) != 1 or matched[0] != max(smap.keys()):
+                raise SystemExit(
+                    f"BFCL sequence-binding failure for {mode} {cid} {arm}: matched={matched}, sessions={sorted(smap.keys())}"
+                )
+            succ_raw = smap[matched[0]]
+            succ = [(ts, pt) for (ts, pt, _ot) in succ_raw]
             traces[cid][arm] = succ
             assert succ[0][0] == (0, 0)
             first_t0s0[cid][arm] = succ[0][1]
