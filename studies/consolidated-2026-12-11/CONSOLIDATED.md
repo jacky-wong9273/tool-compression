@@ -144,4 +144,19 @@ See companion `TRACES_INDEX.md` for path index of traces and outs (large IT-191 
 
 1. Ask to start the paid selective retry if the 31 unfinished scoring slots (and 8 prereqs) should be filled.  
 2. After any retry, recompute comparisons only under the same-ground rule.  
-3. Carbon high local agy task: verify numbers, reengineer p-value presentation, recreate previous-style dashboard, write audit (step 3 of this request).
+3. Review the recreated previous-style dashboard and audit report added below (`official_settlement` remains `false`; not official / not settled).
+
+---
+
+## 8. Recreated previous-style dashboard & independent audit (Carbon-high pass)
+
+`official_settlement`: **false** throughout (unofficial consolidation; not official settlement).
+
+- Recreated dashboard (self-contained previous-style HTML; default `Summary` token-save columns `Save | Tok/case | @ p=0.05 | p (>0%)` with `Token view: Summary | Thresholds` toggle restoring `10% | 15% | 20% | @ p=0.05`; strict same-ground pairing enforced on every comparison):  
+  `studies/consolidated-2026-12-11/dashboards/recreated/dashboard.html`
+- Figure-by-figure raw-CSV & headless-DOM audit report (`0` numerical mismatches across `9,816` baseline DOM cells and `19,416` recreated DOM cells):  
+  `studies/consolidated-2026-12-11/dashboards/recreated/AUDIT.md`
+- Estimators, same-ground pairing rules, and long-context dilution justification:  
+  `studies/consolidated-2026-12-11/dashboards/recreated/METHODS.md`
+- Reproducible regeneration & verification scripts:  
+  `studies/consolidated-2026-12-11/dashboards/recreated/scripts/`
