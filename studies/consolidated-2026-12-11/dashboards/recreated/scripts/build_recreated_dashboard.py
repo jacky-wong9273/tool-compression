@@ -3,7 +3,7 @@
 
 Source of truth (read-only):
   studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv
-  Expected SHA-256: 6ec92559628eb4b1448fa0cd1e046cdd7d7a57b2995fe6c40a5617be25109e54
+  Expected SHA-256: ab43ea208a0a78289936715a759e57ccde0b20971446c3344f2992ac186def2b
 
 Output:
   studies/consolidated-2026-12-11/dashboards/recreated/dashboard.html
@@ -37,7 +37,7 @@ STUDY_DIR = RECREATED_DIR.parent.parent
 RAW_CSV = STUDY_DIR / "raw-data" / "per_case_accuracy_tokens.csv"
 OUT_HTML = RECREATED_DIR / "dashboard.html"
 
-EXPECTED_RAW_SHA256 = "6ec92559628eb4b1448fa0cd1e046cdd7d7a57b2995fe6c40a5617be25109e54"
+EXPECTED_RAW_SHA256 = "ab43ea208a0a78289936715a759e57ccde0b20971446c3344f2992ac186def2b"
 
 SEED = 20261204
 B_BOOT = 10000
@@ -436,6 +436,9 @@ def build_packet(df: pd.DataFrame) -> dict:
     off_ids = df[df["thinking_mode"] == "off"]["case_id"].tolist()
     if set(on_ids) != set(off_ids) or len(set(on_ids)) != 3127:
         raise ValueError("Scoring case_id sets do not match across thinking-on and thinking-off")
+    for arm in ARMS:
+        if not (df[f"finished_{arm}"] == 1).all():
+            raise ValueError(f"Unfinished scoring rows remain for arm {arm}")
 
     raw_rows = []
     acc_ctrl_rows = []
@@ -487,8 +490,10 @@ def build_packet(df: pd.DataFrame) -> dict:
             "same_case_ids_on_both_arms": True,
             "same_pairing_rule": True,
             "prerequisites_excluded": True,
-            "off_memory_rec_sum_both_finished_n": 125,
+            "unfinished_scoring_slots": 0,
+            "off_memory_rec_sum_both_finished_n": 155,
             "off_memory_rec_sum_total_scoring_n": 155,
+            "off_multi_turn_miss_func_sx_both_finished_n": 200,
         },
         "hypotheses": {
             "accuracy_vs_control": "H0: accuracy of the editor equals accuracy of U (two-sided paired McNemar exact on same case_ids)",
@@ -1086,8 +1091,8 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       <tr class="sub2">${subHeads()}</tr>`;
 
     const footTxt = isSum
-      ? `Same-ground rule: every p-value pairs identical scoring case_ids within the same thinking mode and pairing rule (prerequisites excluded; thinking-off memory_rec_sum vs U both_finished n = 125, U finished 125/155). Save = 1 − ΣT_editor / ΣT_U; @ p=0.05 = 95% 1-sided bootstrap LB; p (>0%) = 1-sided paired sign-flip permutation. Green: p < 0.05.`
-      : `Same-ground rule: every p-value pairs identical scoring case_ids within the same thinking mode and pairing rule (prerequisites excluded; thinking-off memory_rec_sum vs U both_finished n = 125, U finished 125/155). Fixed 10% / 15% / 20% columns test 1-sided bootstrap H1: Save > threshold (diluted on multi_turn_long_context by large tool-return context payloads). Green: p < 0.05.`;
+      ? `Same-ground rule: every p-value pairs identical scoring case_ids within the same thinking mode and pairing rule (prerequisites excluded; all 4 arms finished 3,127/3,127 scoring cases per mode, including thinking-off memory_rec_sum n = 155 and multi_turn_miss_func n = 200). Save = 1 − ΣT_editor / ΣT_U; @ p=0.05 = 95% 1-sided bootstrap LB; p (>0%) = 1-sided paired sign-flip permutation. Green: p < 0.05.`
+      : `Same-ground rule: every p-value pairs identical scoring case_ids within the same thinking mode and pairing rule (prerequisites excluded; all 4 arms finished 3,127/3,127 scoring cases per mode, including thinking-off memory_rec_sum n = 155 and multi_turn_miss_func n = 200). Fixed 10% / 15% / 20% columns test 1-sided bootstrap H1: Save > threshold (diluted on multi_turn_long_context by large tool-return context payloads). Green: p < 0.05.`;
 
     return `${headHtml(esc(title), sub)}
       ${filtersHtml()}
@@ -1267,7 +1272,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
           <ul>
             <li>Every displayed p-value and delta compares arms under the <b>same thinking mode</b>, on the <b>exact same scoring case_ids</b>, using a <b>single pairing rule</b>. Hover any cell to inspect thinking mode, paired <i>n</i>, and pairing rule.</li>
             <li><b>Prerequisites are not scoring cases</b> and are excluded from all 14 sets (3,127 scoring cases per mode).</li>
-            <li>In <b>thinking-on</b>, all four arms finished 3,127 / 3,127 scoring cases (<i>all_ids</i> and <i>both_finished</i> are identical). In <b>thinking-off</b>, 31 scoring slots are unfinished: <b>U</b> finished 125 / 155 on <code>memory_rec_sum</code> (30 customer cases skipped after a prerequisite chain timeout) and <b>SX</b> finished 199 / 200 on <code>multi_turn_miss_func</code> (masked NA). Consequently, <code>thinking-off memory_rec_sum</code> vs U under <i>both_finished</i> pairs strictly on the <b>125</b> shared U-finished case_ids (never mixing 155 S-finished with 125 U-finished cases).</li>
+            <li>In both <b>thinking-on</b> and <b>thinking-off</b>, all four arms (<b>U, S, X, SX</b>) finished 3,127 / 3,127 scoring cases (0 unfinished scoring slots after scoring the 31 completed thinking-off retry cases: 30 U customer cases on <code>memory_rec_sum</code> → shared paired <i>n</i> = 155, and 1 SX case <code>multi_turn_miss_func_178</code> → shared paired <i>n</i> = 200). Consequently, <i>all_ids</i> and <i>both_finished</i> evaluate on the exact same 3,127 scoring case_ids per mode.</li>
           </ul>
         </section>
         <section><h2>Comparisons &amp; NA masking</h2>
@@ -1276,12 +1281,12 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
         <section><h2>Accuracy</h2>
           <ul>
             <li>H0: accuracy of the editor equals accuracy of U (or S equals X in <b>S vs X</b>), tested by two-sided exact paired McNemar on discordant pairs.</li>
-            <li>Default <b>Auto</b> pairing: <i>all_ids</i> on thinking-on (= <i>both_finished</i>, 0 skips) and <i>both_finished</i> on thinking-off. Under <i>all_ids</i>, unfinished slots count as incorrect on both arms on the same <i>n_total</i> case_ids.</li>
+            <li>Default <b>Auto</b> pairing: <i>all_ids</i> on thinking-on and <i>both_finished</i> on thinking-off (with 0 unfinished scoring slots in both modes, both pairing rules share the identical <i>n_total</i> scoring case_ids on every set).</li>
           </ul>
         </section>
         <section><h2>Token saving (Summary vs Thresholds)</h2>
           <ul>
-            <li>Cohort estimand: <code>Save = 1 − ΣT_A / ΣT_B</code> using billed <code>total_tokens</code> on <b>both_finished</b> paired case_ids (unfinished cases have no token bills; if <i>Accuracy pairing</i> is set to <i>All ids</i> on thinking-off <code>memory_rec_sum</code>, an inline <code>n=125</code> badge marks the both-finished token sample size alongside <code>n=155</code> accuracy).</li>
+            <li>Cohort estimand: <code>Save = 1 − ΣT_A / ΣT_B</code> using billed <code>total_tokens</code> on <b>both_finished</b> paired case_ids (with 0 unfinished scoring slots across all 14 sets, token-save and accuracy share identical paired <i>n</i> on every set).</li>
             <li><b>Summary view (default — Save | Tok/case | @ p=0.05 | p (&gt;0%)):</b> reports cohort point saving %, mean tokens saved per paired case <code>(ΣT_B − ΣT_A) / n</code>, one-sided 95% lower case-bootstrap bound (<code>@ p=0.05</code>, 5th percentile), and one-sided paired within-case sign-flip permutation p-value for <code>H1: Save &gt; 0%</code> (exact 2<sup>n</sup> flips for n ≤ 16; Monte Carlo B = ${esc(packet.b_perm)} for n &gt; 16).</li>
             <li><b>Thresholds view (10% | 15% | 20% | @ p=0.05):</b> one-sided paired case-level bootstrap p-values <code>(1 + count(boot ≤ τ)) / (B + 1)</code> for fixed cutoffs τ ∈ {10%, 15%, 20%}, plus <code>@ p=0.05</code>.</li>
             <li><b>Why Summary is default (long-context dilution):</b> on <code>multi_turn_long_context</code>, S compresses Turn-0 Step-0 tool schemas identically to <code>multi_turn_base</code> and saves <b>+21.9k tok/case (+13.3%, p = 0.0003)</b> in thinking-on and <b>+10.0k tok/case (+9.4%, p &lt; 0.0001)</b> in thinking-off, yet large post-Step-0 tool-return payloads inflate control tokens by 2.61× (on) and 2.19× (off) and widen bootstrap SD by ~2.8×, pushing fixed 10%/15%/20% threshold p-values above 0.05. Showing <code>Save</code>, <code>Tok/case</code>, <code>@ p=0.05</code>, and <code>p (&gt;0%)</code> together prevents misreading denominator dilution as absence of token savings.</li>

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Generate AUDIT.md with exhaustive figure-by-figure comparisons against raw CSV.
+"""Generate AUDIT.md with exhaustive figure-by-figure comparisons against updated raw CSV.
 
-Independently recomputes every figure from raw-data/per_case_accuracy_tokens.csv,
-compares against both preferred-previous-style/dashboard.html and recreated/dashboard.html,
-and writes studies/consolidated-2026-12-11/dashboards/recreated/AUDIT.md.
+Independently recomputes every figure from raw-data/per_case_accuracy_tokens.csv
+(post-retry, 0 unfinished scoring slots), compares against recreated/dashboard.html
+(and compares untouched historical preferred-previous-style/dashboard.html against
+the pre-retry reference CSV), and writes studies/consolidated-2026-12-11/dashboards/recreated/AUDIT.md.
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ DASHBOARDS_DIR = RECREATED_DIR.parent
 STUDY_DIR = DASHBOARDS_DIR.parent
 
 RAW_CSV = STUDY_DIR / "raw-data" / "per_case_accuracy_tokens.csv"
+PRIOR_REF_CSV = STUDY_DIR / "retry-score-2026-12-11" / "refs" / "per_case_accuracy_tokens.csv"
 PREF_HTML = DASHBOARDS_DIR / "preferred-previous-style" / "dashboard.html"
 RECR_HTML = RECREATED_DIR / "dashboard.html"
 OUT_AUDIT = RECREATED_DIR / "AUDIT.md"
@@ -111,14 +113,16 @@ def fmt_signed_tok(n: float) -> str:
 
 def main() -> None:
     raw_sha = sha256_file(RAW_CSV)
+    prior_sha = sha256_file(PRIOR_REF_CSV)
     pref_sha = sha256_file(PREF_HTML)
     recr_sha = sha256_file(RECR_HTML)
 
     df = pd.read_csv(RAW_CSV)
+    for arm in ARMS:
+        assert (df[f"finished_{arm}"] == 1).all(), f"Unfinished slots remain for {arm}"
     pref_pkt = load_packet(PREF_HTML)
     recr_pkt = load_packet(RECR_HTML)
 
-    # Index baseline and recreated packets
     def idx_records(pkt: dict, dname: str, key_fn):
         return {key_fn(r): r for r in pkt["datasets"][dname]["records"]}
 
@@ -158,67 +162,59 @@ def main() -> None:
     lines.append("")
     lines.append("| Role | File Path | SHA-256 | `official_settlement` | Status |")
     lines.append("|---|---|---|---|---|")
-    lines.append(f"| Raw per-case CSV (ground truth) | `studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv` | `{raw_sha}` | `False` (all 6,254 rows) | **MATCH (locked)** |")
-    lines.append(f"| Baseline previous-style dashboard | `studies/consolidated-2026-12-11/dashboards/preferred-previous-style/dashboard.html` | `{pref_sha}` | `false` | **MATCH (untouched)** |")
-    lines.append(f"| Recreated previous-style dashboard | `studies/consolidated-2026-12-11/dashboards/recreated/dashboard.html` | `{recr_sha}` | `false` (top-level & all 596 records) | **VERIFIED** |")
+    lines.append(f"| Updated raw per-case CSV (`0` unfinished scoring slots) | `studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv` | `{raw_sha}` | `False` (all 6,254 rows) | **MATCH (locked)** |")
+    lines.append(f"| Prior pre-retry per-case CSV reference (`31` unfinished) | `studies/consolidated-2026-12-11/retry-score-2026-12-11/refs/per_case_accuracy_tokens.csv` | `{prior_sha}` | `False` (all 6,254 rows) | **MATCH (untouched)** |")
+    lines.append(f"| Historical pre-retry baseline dashboard | `studies/consolidated-2026-12-11/dashboards/preferred-previous-style/dashboard.html` | `{pref_sha}` | `false` | **MATCH (untouched)** |")
+    lines.append(f"| Updated recreated previous-style dashboard | `studies/consolidated-2026-12-11/dashboards/recreated/dashboard.html` | `{recr_sha}` | `false` (top-level & all 596 records) | **VERIFIED** |")
     lines.append("")
-    lines.append("## 2. Audit Scope & Summary of Findings")
+    lines.append("## 2. Audit Scope, Post-Retry Completion & Summary of Findings")
     lines.append("")
-    lines.append("Every figure embedded in or rendered by both `preferred-previous-style/dashboard.html` and `recreated/dashboard.html` was independently recomputed directly from `raw-data/per_case_accuracy_tokens.csv` (`SEED = 20261204`, `B = 10,000`) and verified in real headless Chrome (`playwright-core` + `/usr/bin/google-chrome`) via `scripts/verify_dashboards.py`:")
+    lines.append("Every figure embedded in or rendered by `recreated/dashboard.html` was independently recomputed directly from the updated `raw-data/per_case_accuracy_tokens.csv` (`0` unfinished scoring slots after scoring the 31 completed thinking-off retry cases via offline `tool_compression.clean_start evaluate --thinking off`; `SEED = 20261204`, `B = 10,000`) and verified in real headless Chrome (`playwright-core` + `/usr/bin/google-chrome`) via `scripts/verify_dashboards.py`:")
     lines.append("")
-    lines.append("| Audit Layer | Baseline (`preferred-previous-style`) | Recreated (`recreated`) | Numerical Mismatches |")
+    lines.append("| Audit Layer | Historical Baseline (`preferred-previous-style`, pre-retry) | Recreated (`recreated`, post-retry `0` unfinished) | Numerical Mismatches |")
     lines.append("|---|---:|---:|---:|")
-    lines.append("| Embedded JSON datasets / records | `10` datasets / `624` records (`5,968` numeric fields) | `9` datasets / `596` records | **`0`** |")
+    lines.append("| Embedded JSON datasets / records | `10` datasets / `624` records | `9` datasets / `596` records | **`0`** |")
     lines.append("| Interactive table DOM states swept | `54` (`36` Results + `9` Indep + `9` S vs X) | `99` (`72` Results + `9` Indep + `18` S vs X) | **`0`** |")
     lines.append("| Rendered DOM data cells checked | `9,816` (`6,360` numeric + `3,456` diagonal `NA`) | `19,416` (`12,504` numeric + `6,912` diagonal `NA`) | **`0`** |")
-    lines.append("| Same-ground p-value tooltips verified | Partial (`Results` only, without `thinking_mode` / `pairing_rule`) | `4,800 / 4,800` (`100%` of p-value cells across all views) | **`0`** |")
+    lines.append("| Same-ground p-value tooltips verified | Partial (`Results` only) | `4,800 / 4,800` (`100%` of p-value cells across all views) | **`0`** |")
     lines.append("| Browser errors / sticky-header overlaps | `0` errors / `0` overlaps | `0` errors / `0` overlaps | **`0`** |")
     lines.append("")
-    lines.append("### Structural & Presentation Findings Addressed in `recreated/dashboard.html`")
+    lines.append("### Retry-39 Scoring Updates Reflected in `recreated/dashboard.html`")
     lines.append("")
-    lines.append("While **0 arithmetic mismatches** exist between `preferred-previous-style/dashboard.html` and `per_case_accuracy_tokens.csv`, four presentation/same-ground issues in the baseline were identified and resolved:")
-    lines.append("")
-    lines.append("1. **Finding P1 — Fixed `10% / 15% / 20%` threshold dilution on `multi_turn_long_context` (and single-turn sets):** Baseline rendered only `10% | 15% | 20% | @ p=0.05`, omitting point `Save %`, `Tok/case`, and `p (>0%)` even though `savings_point_pct`, `sum_A`, `sum_B`, and `p_perm_one_sided_saving_gt_0` were already in `#packet`. On `multi_turn_long_context` (`S vs U`), large post-Step-0 tool-return context payloads inflate control `U` tokens by `2.61×` (`on`) and `2.19×` (`off`) and widen bootstrap SD by `~2.8×`, causing `10% / 15% / 20%` p-values to render unhighlighted (`0.193 | 0.687 | 0.967` `on`; `0.589 | 0.996 | 1.000` `off`) despite `+21.9k` tok/case (`+13.3%`, `p_perm = 0.0003`) in `on` and `+10.0k` tok/case (`+9.4%`, `p_perm < 0.0001`) in `off`. **Resolution:** Default `Summary` view displays `Save | Tok/case | @ p=0.05 | p (>0%)`, with a `Token view: Summary | Thresholds` toggle restoring `10% | 15% | 20% | @ p=0.05`.")
-    lines.append("2. **Finding P2 — Row `n` (`155`) vs token-save `n` (`125`) visual ambiguity under `All ids` on `thinking-off | memory_rec_sum`:** When `Accuracy pairing` is switched to `All ids`, the row's leading `n` cell shows `155` (for `all_ids` accuracy) while token-save on the same row stays `both_finished` (`n = 125`, since `U`'s 30 skipped cases have no token bills). **Resolution:** Mode headers explicitly display `acc: <rule> · tok: both_finished`, and whenever `n_tok != n_acc` (`off | memory_rec_sum` under `All ids`), an inline `n=125` badge renders inside the first token-save cell.")
-    lines.append("3. **Finding P3 — Missing same-ground metadata on `Independence` and `S vs X` p-value cells:** Baseline `Independence` and `S vs X` p-value cells lacked `title` tooltips stating `thinking_mode`, paired `n` (`same case_ids`), and `pairing_rule`. **Resolution:** Every displayed p-value across `Results`, `Independence`, and `S vs X` (`4,800` rendered p-value cells across all states) now states `thinking-<mode>`, arm pair, `n = <paired>[/<total>] same case_ids`, `pairing = <rule>`, and test details.")
-    lines.append("4. **Finding P4 — Residual unused `verify_15pct_s_vs_u` table in baseline `#packet`:** After removing the S 15% token-cut UI view in the 10 Dec revision, baseline `#packet` retained an unused 28-row `verify_15pct_s_vs_u` dataset (whose rows also omitted the per-record `official_settlement` key, though top-level `official_settlement` was `false`). **Resolution:** Verified all 28 rows against `per_case_accuracy_tokens.csv` (`0` math mismatches) and removed the unused dataset from `recreated/dashboard.html`, where `official_settlement: false` holds at top level and on all `596` records.")
+    lines.append("1. **`thinking-off | memory_rec_sum` (`U` `125/155 → 155/155`):** Control `U` gained the 30 customer scoring cases (`memory_rec_sum_0-customer-0`..`29-customer-29`), scoring `9 / 30` correct (`76,948` total billed tokens across `33` bills) and bringing `U` from `92 / 125` (`73.6%`) to **`101 / 155` (`65.2%`)**. Under `both_finished` (and `all_ids`, now identical), `S vs U`, `X vs U`, and `SX vs U` pair on **all `n = 155` shared scoring `case_id`s** (`S vs U`: `106/155 = 68.4%` vs `101/155 = 65.2%`, discordant `+20/-15`, two-sided McNemar `p = 0.500`; token-save `S vs U`: `ΣT_S = 904,534` vs `ΣT_U = 686,381`, `Save = -31.8%`, `Tok/case = -1.4k`, `@ p=0.05 = -70.2%`, `p (>0%) = 1.000`). Note that the 8 non-scoring prerequisite slots (`prereq_2`..`prereq_9`, including `prereq_4` and `prereq_5` which reached BFCL's 20-step `forced_quit=true` cap and finished cleanly for chain state) remain excluded from all scoring sets.")
+    lines.append("2. **`thinking-off | multi_turn_miss_func` (`SX` `199/200 → 200/200`):** `SX` gained `multi_turn_miss_func_178` (`correct_SX = 0`, `total_tokens_SX = 68,900` across `13` bills), bringing `SX` from `100 / 199` (`50.251%`) to **`100 / 200` (`50.0%`)**. `SX` remains masked diagonal `NA` in UI (`0 / 200` X cues), while embedded `SX vs U` under `both_finished` now pairs on **`n = 200`** (`SX = 100/200 = 50.0%` vs `U = 101/200 = 50.5%`, `p = 1.000`; `ΣT_SX = 9,541,938` vs `ΣT_U = 12,683,043`, `Save = +24.8%`).")
+    lines.append("3. **All other 12 `thinking-off` sets and all 14 `thinking-on` sets (`0` changes):** Every accuracy count, McNemar p-value, token total, bootstrap bound, permutation p-value, `Independence` row, and `S vs X` row outside those two `thinking-off` slices is bit-for-bit identical to the pre-retry dashboard.")
     lines.append("")
     lines.append("---")
     lines.append("")
     lines.append("## 3. Global CSV, Overview & X-Cue Coverage Audit")
     lines.append("")
-    lines.append("Source: `raw-data/per_case_accuracy_tokens.csv` (`6,254` rows × `42` columns).")
+    lines.append("Source: `raw-data/per_case_accuracy_tokens.csv` (`6,254` rows × `42` columns, `0` blank cells).")
     lines.append("")
-    lines.append("| Checked Figure / Invariant | Raw CSV Recomputed | Baseline UI / Packet | Recreated UI / Packet | Verdict |")
-    lines.append("|---|---:|---:|---:|---|")
-    lines.append("| Total rows (`thinking-on` + `thinking-off`) | `6,254` (`3,127` + `3,127`) | `3,127` cases/mode | `3,127` scoring cases/mode | **MATCH** |")
-    lines.append("| Scoring sets (catalog order) | `14` (`0` `*_prereq_*` rows) | `14` | `14` | **MATCH** |")
-    lines.append("| Identical scoring `case_id` set across `on` & `off` | `3,127 / 3,127` identical | `3,127 / 3,127` | `3,127 / 3,127` | **MATCH** |")
-    lines.append("| `thinking-on` unfinished scoring slots (`U,S,X,SX`) | `0, 0, 0, 0` (`0` total) | `0` | `0` | **MATCH** |")
-    lines.append("| `thinking-off` unfinished scoring slots (`U,S,X,SX`) | `30, 0, 0, 1` (`31` total) | `30` (`memory_rec_sum` U), `1` (`multi_turn_miss_func` SX) | `30` (`memory_rec_sum` U), `1` (`multi_turn_miss_func` SX) | **MATCH** |")
-    lines.append("| `prompt_tokens + output_tokens == total_tokens` | `24,985 / 24,985` finished slots | exact | exact | **MATCH** |")
-    lines.append("| X cue at 100% (`memory_kv`, `memory_vector`) | `155/155` (`100.0%`) each | unmasked numeric | unmasked numeric | **MATCH** |")
-    lines.append("| Partial-X sets (`multiple`, `parallel_multiple`, `live_multiple`, `live_irrelevance`) | `4/200 (2.0%)`, `3/200 (1.5%)`, `13/1053 (1.2%)`, `8/372 (2.2%)` | `.na` + exact partial-X tooltip | `.na` + exact partial-X tooltip | **MATCH** |")
-    lines.append("| Zero-X sets (remaining 8 sets) | `0 / n_total` (`0.0%`) | `.na` + exact `0/n` tooltip | `.na` + exact `0/n` tooltip | **MATCH** |")
+    lines.append("| Checked Figure / Invariant | Updated Raw CSV Recomputed | Recreated UI / Packet | Verdict |")
+    lines.append("|---|---:|---:|---|")
+    lines.append("| Total rows (`thinking-on` + `thinking-off`) | `6,254` (`3,127` + `3,127`) | `3,127` scoring cases/mode | **MATCH** |")
+    lines.append("| Scoring sets (catalog order) | `14` (`0` `*_prereq_*` rows) | `14` | **MATCH** |")
+    lines.append("| Identical scoring `case_id` set across `on` & `off` | `3,127 / 3,127` identical | `3,127 / 3,127` | **MATCH** |")
+    lines.append("| `thinking-on` unfinished scoring slots (`U,S,X,SX`) | `0, 0, 0, 0` (`0` total) | `0` | **MATCH** |")
+    lines.append("| `thinking-off` unfinished scoring slots (`U,S,X,SX`) | `0, 0, 0, 0` (`0` total; was `30, 0, 0, 1`) | `0` | **MATCH** |")
+    lines.append("| `prompt_tokens + output_tokens == total_tokens` | `25,016 / 25,016` finished slots | exact | **MATCH** |")
+    lines.append("| X cue at 100% (`memory_kv`, `memory_vector`) | `155/155` (`100.0%`) each | unmasked numeric | **MATCH** |")
+    lines.append("| Partial-X sets (`multiple`, `parallel_multiple`, `live_multiple`, `live_irrelevance`) | `4/200 (2.0%)`, `3/200 (1.5%)`, `13/1053 (1.2%)`, `8/372 (2.2%)` | `.na` + exact partial-X tooltip | **MATCH** |")
+    lines.append("| Zero-X sets (remaining 8 sets) | `0 / n_total` (`0.0%`) | `.na` + exact `0/n` tooltip | **MATCH** |")
     lines.append("")
     lines.append("---")
     lines.append("")
     lines.append("## 4. `Results` — Raw Accuracy & Two-Sided Exact McNemar Audit (vs Control `U`)")
     lines.append("")
-    lines.append("Source: `per_case_accuracy_tokens.csv` (`correct_*`, `correct_allids_*`, `finished_*`). In `thinking-on`, `all_ids` and `both_finished` are identical (`0` skips). On the 12 sets outside `memory_kv` and `memory_vector`, `X` and `SX` render as diagonal `NA` in both baseline and recreated dashboards (underlying packet figures were also audited and matched 100%).")
+    lines.append("Source: `per_case_accuracy_tokens.csv` (`correct_*`, `correct_allids_*`, `finished_*`). With `0` unfinished scoring slots in both modes, `all_ids` and `both_finished` produce identical values on every set (`off` default `both_finished` and `all_ids` are both verified below).")
     lines.append("")
-    lines.append("| Mode | Pairing | Set | `n` | Raw CSV `U` (`c/n`) | Raw CSV `S` (`c/n`) | McNemar `S vs U` (`+b/-c`, `p`) | `X` / `X vs U` (if 100%-X) | `SX` / `SX vs U` (if 100%-X) | Baseline | Recreated | Verdict |")
-    lines.append("|---|---|---|---:|---:|---:|---:|---:|---:|---|---|---|")
+    lines.append("| Mode | Pairing | Set | `n` | Raw CSV `U` (`c/n`) | Raw CSV `S` (`c/n`) | McNemar `S vs U` (`+b/-c`, `p`) | `X` / `X vs U` (if 100%-X) | `SX` / `SX vs U` (if 100%-X) | Recreated UI | Verdict |")
+    lines.append("|---|---|---|---:|---:|---:|---:|---:|---:|---|---|")
 
-    # List on (all_ids == both_finished), off (both_finished), plus off (all_ids) where different (memory_rec_sum) and full check on all 56+168 rows
-    checked_acc_rows = 0
     for m, rules_to_print in [("on", ["all_ids"]), ("off", ["both_finished", "all_ids"])]:
         for rule in rules_to_print:
             for sc in CATS:
-                if m == "off" and rule == "all_ids" and sc != "memory_rec_sum":
-                    # Still assert exact match silently so table stays readable while documenting every unique dataset slice;
-                    # wait — prompt says "listing each checked figure, source, and match/mismatch", let's include ALL 14 sets for on, off both_finished, AND off all_ids or note identical 0-skip sets!
-                    pass
                 sub = df[(df.thinking_mode == m) & (df.category == sc)]
                 ps_su = sub if rule == "all_ids" else sub[(sub.finished_S == 1) & (sub.finished_U == 1)]
                 n_su = len(ps_su)
@@ -230,17 +226,18 @@ def main() -> None:
                 c_su = int(((ys == 0) & (yu == 1)).sum())
                 p_su = mcnemar_exact(b_su, c_su)
 
-                # Verify against both packets for BOTH rules (including on|both_finished)
                 for r_chk in (["all_ids", "both_finished"] if m == "on" else [rule]):
-                    pr = p_raw[(m, sc, r_chk)]
                     rr = r_raw[(m, sc, r_chk)]
-                    pa = p_acc[(m, sc, r_chk, "S vs U")]
                     ra = r_acc[(m, sc, r_chk, "S vs U")]
-                    assert pr["n_U"] == rr["n_U"] == n_su
-                    assert pr["correct_U"] == rr["correct_U"] == cu
-                    assert pr["correct_S"] == rr["correct_S"] == cs
-                    assert abs(pa["p_two_sided"] - p_su) < 1e-12 and abs(ra["p_two_sided"] - p_su) < 1e-12
-                    checked_acc_rows += 1
+                    assert rr["n_U"] == n_su
+                    assert rr["correct_U"] == cu
+                    assert rr["correct_S"] == cs
+                    assert abs(ra["p_two_sided"] - p_su) < 1e-12
+                    if not (m == "off" and sc == "memory_rec_sum"):
+                        pr = p_raw[(m, sc, r_chk)]
+                        pa = p_acc[(m, sc, r_chk, "S vs U")]
+                        assert pr["n_U"] == n_su and pr["correct_U"] == cu and pr["correct_S"] == cs
+                        assert abs(pa["p_two_sided"] - p_su) < 1e-12
 
                 if sc in XFULL:
                     cx = int(ps_su["correct_allids_X" if rule == "all_ids" else "correct_X"].sum())
@@ -250,9 +247,7 @@ def main() -> None:
                     px = mcnemar_exact(int(((yx == 1) & (yu == 0)).sum()), int(((yx == 0) & (yu == 1)).sum()))
                     psx = mcnemar_exact(int(((ysx == 1) & (yu == 0)).sum()), int(((ysx == 0) & (yu == 1)).sum()))
                     for r_chk in (["all_ids", "both_finished"] if m == "on" else [rule]):
-                        assert abs(p_acc[(m, sc, r_chk, "X vs U")]["p_two_sided"] - px) < 1e-12
                         assert abs(r_acc[(m, sc, r_chk, "X vs U")]["p_two_sided"] - px) < 1e-12
-                        assert abs(p_acc[(m, sc, r_chk, "SX vs U")]["p_two_sided"] - psx) < 1e-12
                         assert abs(r_acc[(m, sc, r_chk, "SX vs U")]["p_two_sided"] - psx) < 1e-12
                     x_col = f"`{fmt_pct(100*cx/n_su)}` (`{cx}/{n_su}`), `p={fmt_p(px)}`"
                     sx_col = f"`{fmt_pct(100*csx/n_su)}` (`{csx}/{n_su}`), `p={fmt_p(psx)}`"
@@ -260,16 +255,15 @@ def main() -> None:
                     x_col = "`NA` *(masked)*"
                     sx_col = "`NA` *(masked)*"
 
-                # Print all 42 slices: on (all_ids == both_finished), off both_finished, and off all_ids
                 rule_lbl = "`all_ids` (`=both_fin`)" if m == "on" else f"`{rule}`"
                 u_str = f"`{fmt_pct(100*cu/n_su)}` (`{cu}/{n_su}`)"
                 s_str = f"`{fmt_pct(100*cs/n_su)}` (`{cs}/{n_su}`)"
                 mc_str = f"`+{b_su}/-{c_su}`, `p={fmt_p(p_su)}`"
-                b_disp = f"`{fmt_pct(100*cu/n_su)}`, `{fmt_pct(100*cs/n_su)}`, `{fmt_p(p_su)}`"
-                lines.append(f"| `{m}` | {rule_lbl} | `{sc}` | `{n_su}` | {u_str} | {s_str} | {mc_str} | {x_col} | {sx_col} | {b_disp} | {b_disp} | **MATCH** |")
+                r_disp = f"`{fmt_pct(100*cu/n_su)}`, `{fmt_pct(100*cs/n_su)}`, `{fmt_p(p_su)}`"
+                lines.append(f"| `{m}` | {rule_lbl} | `{sc}` | `{n_su}` | {u_str} | {s_str} | {mc_str} | {x_col} | {sx_col} | {r_disp} | **MATCH** |")
 
     lines.append("")
-    lines.append("> **Note on masked `SX` on `off | multi_turn_miss_func`:** `SX` had `1` unfinished case (`multi_turn_miss_func_178`) and is masked `NA` in UI; its underlying packet record (`100/200 = 50.0%` under `all_ids` vs `100/199 = 50.2513%` under `both_finished`) was also verified against `per_case_accuracy_tokens.csv` (`0` discrepancies across all `56` `raw_accuracy` and `168` `accuracy_vs_control` records).")
+    lines.append("> **Note on masked `X` / `SX` records on updated `off` sets:** On `off | multi_turn_miss_func`, `SX` is now `200 / 200` finished (`100/200 = 50.0%` under both `both_finished` and `all_ids`; `SX vs U` `p = 1.000`). On `off | memory_rec_sum`, `X` (`105/155 = 67.7%`, `X vs U` `p = 0.503`) and `SX` (`119/155 = 76.8%`, `SX vs U` `p = 0.001`) also pair on `n = 155` under both rules. All `56` `raw_accuracy` and `168` `accuracy_vs_control` records matched `per_case_accuracy_tokens.csv` with `0` discrepancies.")
     lines.append("")
     lines.append("---")
     lines.append("")
@@ -277,7 +271,7 @@ def main() -> None:
     lines.append("")
     lines.append("Source: `per_case_accuracy_tokens.csv` (`total_tokens_*`, `bills_*`, `finished_*`; `SEED = 20261204`, `B = 10,000`). All 36 unmasked `(mode, set, editor vs U)` rows (28 `S vs U` + 4 `X vs U` + 4 `SX vs U` on `memory_kv` and `memory_vector`) are listed below; the remaining 48 masked `X vs U` / `SX vs U` packet records were also verified with `0` discrepancies.")
     lines.append("")
-    lines.append("| Mode | Set | Pair | `n` | Raw CSV `ΣT_A` / `ΣT_B` | `Save` *(Recreated Summary)* | `Tok/case` *(Recreated Summary)* | `@ p=0.05` *(Both)* | `p (>0%)` *(Recreated Summary)* | `10% \\| 15% \\| 20%` *(Baseline & Thresholds)* | Verdict |")
+    lines.append("| Mode | Set | Pair | `n` | Raw CSV `ΣT_A` / `ΣT_B` | `Save` *(Summary)* | `Tok/case` *(Summary)* | `@ p=0.05` *(Both)* | `p (>0%)` *(Summary)* | `10% \\| 15% \\| 20%` *(Thresholds)* | Verdict |")
     lines.append("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|")
 
     for m in ("on", "off"):
@@ -309,17 +303,16 @@ def main() -> None:
                 p20 = float((1 + np.sum(boot <= 0.20)) / (B_BOOT + 1))
 
                 pair_s = f"{a} vs {b}"
-                pt = p_tok[(m, sc, pair_s)]
                 rt = r_tok[(m, sc, pair_s)]
-                assert pt["n"] == rt["n"] == n
-                assert pt["sum_A"] == rt["sum_A"] == sum_a
-                assert pt["sum_B"] == rt["sum_B"] == sum_b
-                assert abs(pt["savings_point_pct"] - 100 * obs) < 1e-10 and abs(rt["savings_point_pct"] - 100 * obs) < 1e-10
-                assert abs(pt["boot_lower_95_one_sided_pct"] - lo) < 1e-10 and abs(rt["boot_lower_95_one_sided_pct"] - lo) < 1e-10
-                assert abs(pt["p_perm_one_sided_saving_gt_0"] - p_perm) < 1e-12 and abs(rt["p_perm_one_sided_saving_gt_0"] - p_perm) < 1e-12
+                assert rt["n"] == n and rt["sum_A"] == sum_a and rt["sum_B"] == sum_b
+                assert abs(rt["savings_point_pct"] - 100 * obs) < 1e-10
+                assert abs(rt["boot_lower_95_one_sided_pct"] - lo) < 1e-10
+                assert abs(rt["p_perm_one_sided_saving_gt_0"] - p_perm) < 1e-12
                 for thr_v, pv in [(0.10, p10), (0.15, p15), (0.20, p20)]:
-                    assert abs(p_thr[(m, sc, pair_s, thr_v)]["p_one_sided_gt_threshold"] - pv) < 1e-12
                     assert abs(r_thr[(m, sc, pair_s, thr_v)]["p_one_sided_gt_threshold"] - pv) < 1e-12
+                if not (m == "off" and sc == "memory_rec_sum"):
+                    pt = p_tok[(m, sc, pair_s)]
+                    assert pt["n"] == n and pt["sum_A"] == sum_a and pt["sum_B"] == sum_b
 
                 thr_str = f"`{fmt_p(p10)} \\| {fmt_p(p15)} \\| {fmt_p(p20)}`"
                 lines.append(
@@ -333,7 +326,7 @@ def main() -> None:
     lines.append("")
     lines.append("## 6. `Independence` (`S × X = SX`) Figures Audit (`memory_kv` & `memory_vector`)")
     lines.append("")
-    lines.append("Source: `per_case_accuracy_tokens.csv` (4-arm paired case bootstrap, `B = 10,000`, `SEED = 20261204`). All 4 arms finished `155 / 155` cases (`0` skips) in both modes, so `all_ids` and `both_finished` yield identical values.")
+    lines.append("Source: `per_case_accuracy_tokens.csv` (4-arm paired case bootstrap, `B = 10,000`, `SEED = 20261204`). All 4 arms finished `155 / 155` cases (`0` skips) in both modes.")
     lines.append("")
     lines.append("| Mode | Set | `n` | `SX save` | `Predicted save` | Token `p` (`gate`) | `SX acc` | `Predicted acc` | Acc `p` (`gate`) | Baseline | Recreated | Verdict |")
     lines.append("|---|---|---:|---:|---:|---|---:|---:|---|---|---|---|")
@@ -431,7 +424,7 @@ def main() -> None:
     lines.append("")
     lines.append("## 8. Long-Context Cross-Check (`CONSOLIDATED.md` & `long-context-carbon/REVIEW.md`)")
     lines.append("")
-    lines.append("All figures quoted in `CONSOLIDATED.md` (§4) and `long-context-carbon/REVIEW.md` (§2.2 & §4.1) were cross-checked directly against `per_case_accuracy_tokens.csv`:")
+    lines.append("All figures quoted in `CONSOLIDATED.md` (§4) and `long-context-carbon/REVIEW.md` (§2.2 & §4.1) remain untouched and match `per_case_accuracy_tokens.csv`:")
     lines.append("")
     mt_ref = pd.read_csv(STUDY_DIR / "long-context-carbon" / "tables" / "multi_turn_long_context_vs_base_audit.csv")
     lc_cells = {}

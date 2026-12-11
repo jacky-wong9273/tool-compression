@@ -33,10 +33,12 @@ DASHBOARDS_DIR = RECREATED_DIR.parent
 STUDY_DIR = DASHBOARDS_DIR.parent
 
 RAW_CSV = STUDY_DIR / "raw-data" / "per_case_accuracy_tokens.csv"
+PRIOR_REF_CSV = STUDY_DIR / "retry-score-2026-12-11" / "refs" / "per_case_accuracy_tokens.csv"
 PREF_HTML = DASHBOARDS_DIR / "preferred-previous-style" / "dashboard.html"
 RECR_HTML = RECREATED_DIR / "dashboard.html"
 
-EXPECTED_RAW_SHA = "6ec92559628eb4b1448fa0cd1e046cdd7d7a57b2995fe6c40a5617be25109e54"
+EXPECTED_RAW_SHA = "ab43ea208a0a78289936715a759e57ccde0b20971446c3344f2992ac186def2b"
+EXPECTED_PRIOR_REF_SHA = "6ec92559628eb4b1448fa0cd1e046cdd7d7a57b2995fe6c40a5617be25109e54"
 EXPECTED_PREF_SHA = "aa1582a8b8355460e9821c6341c9bf27e407ed01ba561c30293a59ce91178d29"
 
 SEED = 20261204
@@ -565,19 +567,24 @@ def check_packet_flags(html_path: Path, strict_every_record: bool) -> tuple[int,
 
 def main() -> None:
     raw_sha = sha256_file(RAW_CSV)
+    prior_ref_sha = sha256_file(PRIOR_REF_CSV)
     pref_sha = sha256_file(PREF_HTML)
     recr_sha = sha256_file(RECR_HTML)
     assert raw_sha == EXPECTED_RAW_SHA, f"Raw CSV SHA mismatch: {raw_sha}"
+    assert prior_ref_sha == EXPECTED_PRIOR_REF_SHA, f"Prior ref CSV SHA mismatch: {prior_ref_sha}"
     assert pref_sha == EXPECTED_PREF_SHA, f"Preferred HTML SHA mismatch: {pref_sha}"
 
     df = pd.read_csv(RAW_CSV)
+    for arm in ARMS:
+        assert (df[f"finished_{arm}"] == 1).all(), f"Unfinished scoring slots remain for arm {arm}"
     gt = compute_independent_ground_truth(df)
+    gt_prior = compute_independent_ground_truth(pd.read_csv(PRIOR_REF_CSV))
 
     pref_ds, pref_recs = check_packet_flags(PREF_HTML, strict_every_record=False)
     recr_ds, recr_recs = check_packet_flags(RECR_HTML, strict_every_record=True)
 
     pref_dump = run_dom_dump(PREF_HTML, has_tok_view=False)
-    pref_res = verify_dom(pref_dump, gt, is_recreated=False)
+    pref_res = verify_dom(pref_dump, gt_prior, is_recreated=False)
 
     recr_dump = run_dom_dump(RECR_HTML, has_tok_view=True)
     recr_res = verify_dom(recr_dump, gt, is_recreated=True)
