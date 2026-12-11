@@ -1,0 +1,475 @@
+{
+  "official_settlement": false,
+  "verification_date": "2026-12-12",
+  "reporting_branch": "agy/carbon-recover-succeeded-tokens-2026-12-12",
+  "reference_branch": "agy/reference-mixed-token-intermediaries-2026-12-12",
+  "billing_rule": "succeeded_run_only_exact_prompt_plus_output_no_cost_no_cache_adjustment",
+  "artifacts": {
+    "pre_recovery_mixed_csv_sha256": "ab43ea208a0a78289936715a759e57ccde0b20971446c3344f2992ac186def2b",
+    "recovered_per_case_csv_path": "studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv",
+    "recovered_per_case_csv_sha256": "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f",
+    "retry_score_output_csv_path": "studies/consolidated-2026-12-11/retry-score-2026-12-11/outputs/per_case_accuracy_tokens.csv",
+    "retry_score_output_csv_sha256": "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f",
+    "step0_pre_payload_csv_path": "studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv",
+    "step0_pre_payload_csv_sha256": "0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6"
+  },
+  "whole_table_scan_summary": {
+    "catalog_sets": 14,
+    "scoring_cases_per_mode": 3127,
+    "prerequisite_cases_per_mode": 111,
+    "csv_rows_total": 6254,
+    "scoring_slots_total": 25016,
+    "prerequisite_slots_total": 888,
+    "unfinished_scoring_slots": 0,
+    "prerequisite_rows_in_scored_csv": 0,
+    "prerequisite_tokens_in_scored_csv": 0,
+    "bfcl_result_exact_token_sequence_matches": 25016,
+    "bfcl_score_exact_accuracy_matches": 25016,
+    "turn0_step0_first_bill_verified_slots": 25016,
+    "multi_session_scoring_slots_total": 4,
+    "additional_multi_session_scoring_slots_beyond_known_four": 0,
+    "contaminated_slots_fixed": 3,
+    "unchanged_rows_vs_pre_recovery_csv": 6251,
+    "official_settlement_false_on_all_rows": true
+  },
+  "four_named_slots_verification": [
+    {
+      "csv_line": 5369,
+      "thinking_mode": "off",
+      "category": "multi_turn_miss_func",
+      "case_id": "multi_turn_miss_func_178",
+      "arm": "SX",
+      "succeeded_source": "retry39",
+      "succeeded_session": 1,
+      "bfcl_result_path": "/workspace/worktrees/personal/tool-compression/carbon-recover-succeeded-tokens-2026-12-12/studies/consolidated-2026-12-11/retry-score-2026-12-11/eval-out/result/deepseek-flash-thinking-off-SX/multi_turn/BFCL_v4_multi_turn_miss_func_result.json",
+      "bfcl_result_steps": 13,
+      "exact_step_by_step_bfcl_sequence_match": true,
+      "delivered_pre_recovery": {
+        "prompt_tokens": 66195,
+        "output_tokens": 2705,
+        "total_tokens": 68900,
+        "bills": 13
+      },
+      "recovered_succeeded_run": {
+        "prompt_tokens": 66195,
+        "output_tokens": 2705,
+        "total_tokens": 68900,
+        "bills": 13
+      },
+      "delta_vs_delivered": {
+        "prompt_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "bills": 0
+      },
+      "was_contaminated_in_delivered_csv": false,
+      "correct_label": 0,
+      "sessions": [
+        {
+          "source": "off_base",
+          "session": 3,
+          "role": "failed_or_interrupted_procedure_excluded",
+          "line_range": "L25089..L25096",
+          "attempt_range": "25260..25267",
+          "turn_step_range": "(0,0)..(3,0)",
+          "bills": 8,
+          "prompt_tokens": 33374,
+          "output_tokens": 1459,
+          "total_tokens": 34833
+        },
+        {
+          "source": "retry39",
+          "session": 1,
+          "role": "succeeded_run_kept",
+          "line_range": "L1..L13",
+          "attempt_range": "1..13",
+          "turn_step_range": "(0,0)..(5,1)",
+          "bills": 13,
+          "prompt_tokens": 66195,
+          "output_tokens": 2705,
+          "total_tokens": 68900
+        }
+      ],
+      "official_settlement": false
+    },
+    {
+      "csv_line": 5569,
+      "thinking_mode": "off",
+      "category": "multi_turn_miss_param",
+      "case_id": "multi_turn_miss_param_178",
+      "arm": "SX",
+      "succeeded_source": "off_base",
+      "succeeded_session": 7,
+      "bfcl_result_path": "/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/result/deepseek-flash-thinking-off-SX/multi_turn/BFCL_v4_multi_turn_miss_param_result.json",
+      "bfcl_result_steps": 15,
+      "exact_step_by_step_bfcl_sequence_match": true,
+      "delivered_pre_recovery": {
+        "prompt_tokens": 140649,
+        "output_tokens": 3418,
+        "total_tokens": 144067,
+        "bills": 30
+      },
+      "recovered_succeeded_run": {
+        "prompt_tokens": 69963,
+        "output_tokens": 1643,
+        "total_tokens": 71606,
+        "bills": 15
+      },
+      "delta_vs_delivered": {
+        "prompt_tokens": -70686,
+        "output_tokens": -1775,
+        "total_tokens": -72461,
+        "bills": -15
+      },
+      "was_contaminated_in_delivered_csv": true,
+      "correct_label": 0,
+      "sessions": [
+        {
+          "source": "off_base",
+          "session": 6,
+          "role": "failed_or_interrupted_procedure_excluded",
+          "line_range": "L34861..L34875",
+          "attempt_range": "35055..35069",
+          "turn_step_range": "(0,0)..(5,1)",
+          "bills": 15,
+          "prompt_tokens": 70686,
+          "output_tokens": 1775,
+          "total_tokens": 72461
+        },
+        {
+          "source": "off_base",
+          "session": 7,
+          "role": "succeeded_run_kept",
+          "line_range": "L34876..L34890",
+          "attempt_range": "35070..35084",
+          "turn_step_range": "(0,0)..(5,1)",
+          "bills": 15,
+          "prompt_tokens": 69963,
+          "output_tokens": 1643,
+          "total_tokens": 71606
+        }
+      ],
+      "official_settlement": false
+    },
+    {
+      "csv_line": 5658,
+      "thinking_mode": "off",
+      "category": "multi_turn_long_context",
+      "case_id": "multi_turn_long_context_67",
+      "arm": "SX",
+      "succeeded_source": "off_base",
+      "succeeded_session": 8,
+      "bfcl_result_path": "/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/result/deepseek-flash-thinking-off-SX/multi_turn/BFCL_v4_multi_turn_long_context_result.json",
+      "bfcl_result_steps": 13,
+      "exact_step_by_step_bfcl_sequence_match": true,
+      "delivered_pre_recovery": {
+        "prompt_tokens": 108805,
+        "output_tokens": 1212,
+        "total_tokens": 110017,
+        "bills": 15
+      },
+      "recovered_succeeded_run": {
+        "prompt_tokens": 103278,
+        "output_tokens": 1050,
+        "total_tokens": 104328,
+        "bills": 13
+      },
+      "delta_vs_delivered": {
+        "prompt_tokens": -5527,
+        "output_tokens": -162,
+        "total_tokens": -5689,
+        "bills": -2
+      },
+      "was_contaminated_in_delivered_csv": true,
+      "correct_label": 1,
+      "sessions": [
+        {
+          "source": "off_base",
+          "session": 7,
+          "role": "failed_or_interrupted_procedure_excluded",
+          "line_range": "L38931..L38932",
+          "attempt_range": "39126..39127",
+          "turn_step_range": "(0,0)..(0,1)",
+          "bills": 2,
+          "prompt_tokens": 5527,
+          "output_tokens": 162,
+          "total_tokens": 5689
+        },
+        {
+          "source": "off_base",
+          "session": 8,
+          "role": "succeeded_run_kept",
+          "line_range": "L38933..L38945",
+          "attempt_range": "39128..39140",
+          "turn_step_range": "(0,0)..(3,5)",
+          "bills": 13,
+          "prompt_tokens": 103278,
+          "output_tokens": 1050,
+          "total_tokens": 104328
+        }
+      ],
+      "official_settlement": false
+    },
+    {
+      "csv_line": 5660,
+      "thinking_mode": "off",
+      "category": "multi_turn_long_context",
+      "case_id": "multi_turn_long_context_69",
+      "arm": "S",
+      "succeeded_source": "off_base",
+      "succeeded_session": 9,
+      "bfcl_result_path": "/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/result/deepseek-flash-thinking-off-S/multi_turn/BFCL_v4_multi_turn_long_context_result.json",
+      "bfcl_result_steps": 11,
+      "exact_step_by_step_bfcl_sequence_match": true,
+      "delivered_pre_recovery": {
+        "prompt_tokens": 105090,
+        "output_tokens": 1144,
+        "total_tokens": 106234,
+        "bills": 16
+      },
+      "recovered_succeeded_run": {
+        "prompt_tokens": 76300,
+        "output_tokens": 796,
+        "total_tokens": 77096,
+        "bills": 11
+      },
+      "delta_vs_delivered": {
+        "prompt_tokens": -28790,
+        "output_tokens": -348,
+        "total_tokens": -29138,
+        "bills": -5
+      },
+      "was_contaminated_in_delivered_csv": true,
+      "correct_label": 1,
+      "sessions": [
+        {
+          "source": "off_base",
+          "session": 8,
+          "role": "failed_or_interrupted_procedure_excluded",
+          "line_range": "L39034..L39038",
+          "attempt_range": "39229..39233",
+          "turn_step_range": "(0,0)..(0,4)",
+          "bills": 5,
+          "prompt_tokens": 28790,
+          "output_tokens": 348,
+          "total_tokens": 29138
+        },
+        {
+          "source": "off_base",
+          "session": 9,
+          "role": "succeeded_run_kept",
+          "line_range": "L39039..L39049",
+          "attempt_range": "39234..39244",
+          "turn_step_range": "(0,0)..(1,5)",
+          "bills": 11,
+          "prompt_tokens": 76300,
+          "output_tokens": 796,
+          "total_tokens": 77096
+        }
+      ],
+      "official_settlement": false
+    }
+  ],
+  "prerequisite_multi_session_exclusion_verification": [
+    {
+      "thinking_mode": "off",
+      "case_id": "memory_rec_sum_prereq_2-customer-2",
+      "arm": "U",
+      "is_prerequisite": true,
+      "present_in_scored_csv": false,
+      "tokens_in_scored_csv": 0,
+      "sessions": [
+        {
+          "source": "off_base",
+          "session": 10,
+          "role": "failed_or_interrupted_procedure_excluded",
+          "line_range": "L54543..L54547",
+          "attempt_range": "54741..54745",
+          "turn_step_range": "(0,0)..(3,0)",
+          "bills": 5,
+          "prompt_tokens": 20748,
+          "output_tokens": 2319,
+          "total_tokens": 23067
+        },
+        {
+          "source": "retry39",
+          "session": 1,
+          "role": "failed_or_interrupted_procedure_excluded",
+          "line_range": "L14..L24",
+          "attempt_range": "14..24",
+          "turn_step_range": "(0,0)..(9,0)",
+          "bills": 11,
+          "prompt_tokens": 75770,
+          "output_tokens": 6626,
+          "total_tokens": 82396
+        },
+        {
+          "source": "retry39",
+          "session": 2,
+          "role": "succeeded_run_kept",
+          "line_range": "L25..L36",
+          "attempt_range": "25..36",
+          "turn_step_range": "(0,0)..(9,0)",
+          "bills": 12,
+          "prompt_tokens": 87111,
+          "output_tokens": 7044,
+          "total_tokens": 94155
+        }
+      ],
+      "official_settlement": false
+    },
+    {
+      "thinking_mode": "on",
+      "case_id": "memory_kv_prereq_22-student-0",
+      "arm": "X",
+      "is_prerequisite": true,
+      "present_in_scored_csv": false,
+      "tokens_in_scored_csv": 0,
+      "sessions": [
+        {
+          "source": "on_base",
+          "session": 1,
+          "role": "failed_or_interrupted_procedure_excluded",
+          "line_range": "L49849..L49879",
+          "attempt_range": "49854..49884",
+          "turn_step_range": "(0,0)..(9,1)",
+          "bills": 31,
+          "prompt_tokens": 285498,
+          "output_tokens": 11574,
+          "total_tokens": 297072
+        },
+        {
+          "source": "on_base",
+          "session": 2,
+          "role": "failed_or_interrupted_procedure_excluded",
+          "line_range": "L49880..L49902",
+          "attempt_range": "49885..49907",
+          "turn_step_range": "(0,0)..(9,2)",
+          "bills": 23,
+          "prompt_tokens": 219141,
+          "output_tokens": 13058,
+          "total_tokens": 232199
+        },
+        {
+          "source": "on_base",
+          "session": 3,
+          "role": "succeeded_run_kept",
+          "line_range": "L49903..L49925",
+          "attempt_range": "49908..49930",
+          "turn_step_range": "(0,0)..(9,1)",
+          "bills": 23,
+          "prompt_tokens": 173041,
+          "output_tokens": 8954,
+          "total_tokens": 181995
+        }
+      ],
+      "official_settlement": false
+    }
+  ],
+  "changed_csv_rows_vs_pre_recovery": [
+    {
+      "csv_line": 5569,
+      "thinking_mode": "off",
+      "category": "multi_turn_miss_param",
+      "case_id": "multi_turn_miss_param_178",
+      "changed_columns": {
+        "prompt_tokens_SX": {
+          "before": "140649",
+          "after": "69963"
+        },
+        "output_tokens_SX": {
+          "before": "3418",
+          "after": "1643"
+        },
+        "total_tokens_SX": {
+          "before": "144067",
+          "after": "71606"
+        },
+        "bills_SX": {
+          "before": "30",
+          "after": "15"
+        }
+      }
+    },
+    {
+      "csv_line": 5658,
+      "thinking_mode": "off",
+      "category": "multi_turn_long_context",
+      "case_id": "multi_turn_long_context_67",
+      "changed_columns": {
+        "prompt_tokens_SX": {
+          "before": "108805",
+          "after": "103278"
+        },
+        "output_tokens_SX": {
+          "before": "1212",
+          "after": "1050"
+        },
+        "total_tokens_SX": {
+          "before": "110017",
+          "after": "104328"
+        },
+        "bills_SX": {
+          "before": "15",
+          "after": "13"
+        }
+      }
+    },
+    {
+      "csv_line": 5660,
+      "thinking_mode": "off",
+      "category": "multi_turn_long_context",
+      "case_id": "multi_turn_long_context_69",
+      "changed_columns": {
+        "prompt_tokens_S": {
+          "before": "105090",
+          "after": "76300"
+        },
+        "output_tokens_S": {
+          "before": "1144",
+          "after": "796"
+        },
+        "total_tokens_S": {
+          "before": "106234",
+          "after": "77096"
+        },
+        "bills_S": {
+          "before": "16",
+          "after": "11"
+        }
+      }
+    }
+  ],
+  "raw_bill_ledgers": [
+    {
+      "source": "on_base",
+      "thinking_mode": "on",
+      "bills_path": "/home/box/cos/unofficial-full-set-thinking-on-2026-12-04-0830/thinking-on/bills.jsonl",
+      "bills_sha256": "2ef0bb7a3b8ba993c05fcca6c20ebcab998f3568e5249ae4760633adb2c1700e",
+      "total_billed_requests": 65054,
+      "scoring_billed_requests": 53973,
+      "prereq_billed_requests": 11081,
+      "matches_spend_requests_billed": true
+    },
+    {
+      "source": "off_base",
+      "thinking_mode": "off",
+      "bills_path": "/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/bills.jsonl",
+      "bills_sha256": "d792e520d73c0c0cd1b7e47a9ab2ac8f7493d905c1c2eb041451ea30b16568d8",
+      "total_billed_requests": 56548,
+      "scoring_billed_requests": 47174,
+      "prereq_billed_requests": 9374,
+      "matches_spend_requests_billed": true
+    },
+    {
+      "source": "retry39",
+      "thinking_mode": "off",
+      "bills_path": "/workspace/worktrees/personal/tool-compression/carbon-recover-succeeded-tokens-2026-12-12/studies/consolidated-2026-12-11/retry-score-2026-12-11/inputs/retry39-live/bills.jsonl",
+      "bills_sha256": "82602cda3d220cc8e8b427470049abeb6e4d66c503efd004214a3d52ac752a69",
+      "total_billed_requests": 207,
+      "scoring_billed_requests": 46,
+      "prereq_billed_requests": 161,
+      "matches_spend_requests_billed": true
+    }
+  ]
+}

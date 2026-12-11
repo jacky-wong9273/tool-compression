@@ -160,3 +160,18 @@ See companion `TRACES_INDEX.md` for path index of traces and outs (large IT-191 
   `studies/consolidated-2026-12-11/dashboards/recreated/METHODS.md`
 - Reproducible regeneration & verification scripts:  
   `studies/consolidated-2026-12-11/dashboards/recreated/scripts/`
+
+---
+
+## 9. Succeeded-run token recovery & reporting-branch cleanup (`2026-12-12`, `official_settlement = false`)
+
+Per `studies/consolidated-2026-12-11/process-audit-2026-12-12/PROCESS_AUDIT.md`, failed/interrupted trials are evaluation procedure, not study results:
+
+- **Canonical recovered per-case CSV (`0` unfinished slots, succeeded-run tokens only):**  
+  `studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv` (SHA-256 `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f`), plus refreshed `raw-data/*` derived tables (`585 / 585` checks passed) and `raw-data/per_case_step0_pre_payload_tokens.csv` (`0ab8961c…`).
+- **Rebuilt previous-style dashboard (collision-free SHA-256 PRNG + `Pre-payload` threshold basis):**  
+  `studies/consolidated-2026-12-11/dashboards/recreated/dashboard.html` (SHA-256 `36a29b82bd0a9e47198e6e23321fad32d9d196bb8dfe5a4c279d82678ca85afd`; `off | multi_turn_long_context | S vs U` recovered to `+9.6% | +10.1k | +6.0% | <0.0001`).
+- **Recovery report & independent verification:**  
+  `studies/consolidated-2026-12-11/recover-succeeded-tokens-2026-12-12/RECOVERY_REPORT.md` and `recovery_verification.json`.
+- **Archived pre-recovery / pre-retry / rejected-additive intermediaries:**  
+  Removed from this reporting branch and preserved exclusively on reference-only local branch `agy/reference-mixed-token-intermediaries-2026-12-12` (`official_settlement = false`; not pushed).

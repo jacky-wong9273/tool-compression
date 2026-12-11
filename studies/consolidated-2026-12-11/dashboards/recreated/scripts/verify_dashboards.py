@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Independent raw-CSV and headless-Chrome DOM audit of baseline & recreated dashboards.
+"""Independent raw-CSV and headless-Chrome DOM audit of the rebuilt succeeded-run dashboard.
 
 Verifies without importing build_recreated_dashboard.py:
-  1. SHA-256 integrity of raw-data/per_case_accuracy_tokens.csv and
-     dashboards/preferred-previous-style/dashboard.html.
-  2. Every embedded JSON record and field in both preferred-previous-style/dashboard.html
-     and recreated/dashboard.html against independent recomputation from
-     per_case_accuracy_tokens.csv, including official_settlement == False everywhere.
+  1. SHA-256 integrity of raw-data/per_case_accuracy_tokens.csv (90cb5c30...) and
+     raw-data/per_case_step0_pre_payload_tokens.csv.
+  2. Every embedded JSON record and field in recreated/dashboard.html against
+     independent recomputation from per_case_accuracy_tokens.csv and
+     per_case_step0_pre_payload_tokens.csv (with collision-free length-prefixed
+     SHA-256 PRNG seeding), including official_settlement == False everywhere.
   3. Every rendered DOM cell, .sig / .na class, sticky-header geometry, and
-     same-ground p-value tooltip in headless Chrome across:
-       - preferred-previous-style/dashboard.html: 54 table states (9,816 data cells)
-       - recreated/dashboard.html: 99 table states (19,320 data cells)
+     same-ground p-value tooltip in headless Chrome across all 144 interactive
+     table states (Summary, Thresholds [Pre-payload], and Thresholds [Total tokens]),
      plus Overview and Data & methods views, with 0 console/page errors and
      0 reintroduced removed disclaimers.
 """
@@ -33,13 +33,10 @@ DASHBOARDS_DIR = RECREATED_DIR.parent
 STUDY_DIR = DASHBOARDS_DIR.parent
 
 RAW_CSV = STUDY_DIR / "raw-data" / "per_case_accuracy_tokens.csv"
-PRIOR_REF_CSV = STUDY_DIR / "retry-score-2026-12-11" / "refs" / "per_case_accuracy_tokens.csv"
-PREF_HTML = DASHBOARDS_DIR / "preferred-previous-style" / "dashboard.html"
+STEP0_CSV = STUDY_DIR / "raw-data" / "per_case_step0_pre_payload_tokens.csv"
 RECR_HTML = RECREATED_DIR / "dashboard.html"
 
-EXPECTED_RAW_SHA = "ab43ea208a0a78289936715a759e57ccde0b20971446c3344f2992ac186def2b"
-EXPECTED_PRIOR_REF_SHA = "6ec92559628eb4b1448fa0cd1e046cdd7d7a57b2995fe6c40a5617be25109e54"
-EXPECTED_PREF_SHA = "aa1582a8b8355460e9821c6341c9bf27e407ed01ba561c30293a59ce91178d29"
+EXPECTED_RAW_SHA = "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f"
 
 SEED = 20261204
 B_BOOT = 10000
@@ -64,10 +61,12 @@ def sha256_file(path: Path) -> str:
 
 
 def rng_for(*keys: object) -> np.random.Generator:
-    s = SEED
-    for k in keys:
-        s = (s * 1000003 + sum(ord(c) for c in str(k))) % (2**32)
-    return np.random.default_rng(s)
+    h = hashlib.sha256()
+    for part in (SEED, *keys):
+        b = str(part).encode("utf-8")
+        h.update(len(b).to_bytes(4, "big") + b)
+    s32 = int.from_bytes(h.digest()[:4], "big")
+    return np.random.default_rng(s32)
 
 
 def mcnemar_exact(b: int, c: int) -> float:
@@ -117,21 +116,17 @@ def fmt_signed_tok(n: float) -> str:
     return (f"+{r}" if r > 0 else str(r))
 
 
-def compute_independent_ground_truth(df: pd.DataFrame) -> dict:
-    raw_gt, acc_gt, tok_gt, thr_gt, indT_gt, indA_gt = {}, {}, {}, {}, {}, {}
+def compute_independent_ground_truth(df: pd.DataFrame, df_s0: pd.DataFrame) -> dict:
+    raw_gt, acc_gt, tok_gt, thr_gt, pre_thr_gt, indT_gt, indA_gt = {}, {}, {}, {}, {}, {}, {}
     for m in ("on", "off"):
         for sc in CATS:
             sub = df[(df.thinking_mode == m) & (df.category == sc)]
+            sub_s0 = df_s0[(df_s0.thinking_mode == m) & (df_s0.category == sc)]
             n_tot = len(sub)
             for rule in ("all_ids", "both_finished"):
                 d = {"n_total": n_tot, "xcue": int((sub.x_cue_present == 1).sum())}
                 for a in ARMS:
                     sa = sub if rule == "all_ids" else sub[(sub[f"finished_{a}"] == 1) & (sub.finished_U == 1)]
-                    assert sa["case_id"].tolist() == (
-                        sub["case_id"].tolist()
-                        if rule == "all_ids"
-                        else sub[(sub[f"finished_{a}"] == 1) & (sub.finished_U == 1)]["case_id"].tolist()
-                    )
                     ca = int(sa[f"correct_allids_{a}" if rule == "all_ids" else f"correct_{a}"].sum())
                     d[f"n_{a}"] = len(sa)
                     d[f"c_{a}"] = ca
@@ -159,11 +154,16 @@ def compute_independent_ground_truth(df: pd.DataFrame) -> dict:
 
             pairs_t = [("S", "U"), ("X", "U"), ("SX", "U")] + ([("S", "X")] if sc in XFULL else [])
             for a, b in pairs_t:
-                ps = sub[(sub[f"finished_{a}"] == 1) & (sub[f"finished_{b}"] == 1)]
+                mask = (sub[f"finished_{a}"] == 1) & (sub[f"finished_{b}"] == 1)
+                ps = sub[mask]
+                ps0 = sub_s0[mask.to_numpy()]
                 ta = ps[f"total_tokens_{a}"].to_numpy(float)
                 tb = ps[f"total_tokens_{b}"].to_numpy(float)
+                pa = ps0[f"pre_payload_tokens_{a}"].to_numpy(float)
+                pb = ps0[f"pre_payload_tokens_{b}"].to_numpy(float)
                 n = len(ps)
                 obs = 1.0 - float(ta.sum() / tb.sum())
+                obs_pre = 1.0 - float(pa.sum() / pb.sum())
                 key = f"{m}|{sc}|{a}|{b}"
                 if n <= EXACT_MAX_N:
                     masks = ((np.arange(2**n)[:, None] >> np.arange(n)[None, :]) & 1).astype(float)
@@ -184,6 +184,12 @@ def compute_independent_ground_truth(df: pd.DataFrame) -> dict:
                 idx = gb.integers(0, n, size=(B_BOOT, n))
                 boot = 1.0 - ta[idx].sum(1) / tb[idx].sum(1)
                 lo = 100.0 * float(np.quantile(boot, 0.05))
+
+                gb_pre = rng_for("boot_pre", key)
+                idx_pre = gb_pre.integers(0, n, size=(B_BOOT, n))
+                boot_pre = 1.0 - pa[idx_pre].sum(1) / pb[idx_pre].sum(1)
+                lo_pre = 100.0 * float(np.quantile(boot_pre, 0.05))
+
                 tok_gt[(m, sc, f"{a} vs {b}")] = {
                     "n": n,
                     "n_total": n_tot,
@@ -193,10 +199,14 @@ def compute_independent_ground_truth(df: pd.DataFrame) -> dict:
                     "tok_case": float((tb.sum() - ta.sum()) / n),
                     "lo_pct": lo,
                     "p_perm": p_perm,
+                    "pre_save_pct": 100.0 * obs_pre,
+                    "pre_lo_pct": lo_pre,
                 }
                 for thr in (0.1, 0.15, 0.2):
                     pgt = float((1 + np.sum(boot <= thr)) / (B_BOOT + 1))
                     thr_gt[(m, sc, f"{a} vs {b}", thr)] = {"n": n, "p": pgt, "lo": lo}
+                    pgt_pre = float((1 + np.sum(boot_pre <= thr)) / (B_BOOT + 1))
+                    pre_thr_gt[(m, sc, f"{a} vs {b}", thr)] = {"n": n, "p": pgt_pre, "lo": lo_pre}
 
             if sc in XFULL:
                 ps = sub[(sub.finished_U == 1) & (sub.finished_S == 1) & (sub.finished_X == 1) & (sub.finished_SX == 1)]
@@ -232,7 +242,15 @@ def compute_independent_ground_truth(df: pd.DataFrame) -> dict:
                         "p": float(min(1.0, 2.0 * min(pgt, plt))),
                     }
 
-    return {"raw": raw_gt, "acc": acc_gt, "tok": tok_gt, "thr": thr_gt, "indT": indT_gt, "indA": indA_gt}
+    return {
+        "raw": raw_gt,
+        "acc": acc_gt,
+        "tok": tok_gt,
+        "thr": thr_gt,
+        "pre_thr": pre_thr_gt,
+        "indT": indT_gt,
+        "indA": indA_gt,
+    }
 
 
 NODE_DUMP_SCRIPT = r"""
@@ -241,8 +259,7 @@ const fs = require("fs");
 
 (async () => {
   const htmlPath = process.argv[2];
-  const hasTokView = process.argv[3] === "1";
-  const outPath = process.argv[4];
+  const outPath = process.argv[3];
 
   const browser = await chromium.launch({
     executablePath: "/usr/bin/google-chrome",
@@ -259,6 +276,7 @@ const fs = require("fs");
   async function setMode(m) { await page.click(`[data-act="mode"][data-value="${m}"]`); }
   async function setPair(p) { await page.click(`[data-act="pair"][data-value="${p}"]`); }
   async function setTokView(tv) { await page.click(`[data-act="tokview"][data-value="${tv}"]`); }
+  async function setThrBasis(tb) { await page.click(`[data-act="thrbasis"][data-value="${tb}"]`); }
 
   async function dumpTable() {
     return await page.evaluate(() => {
@@ -290,7 +308,11 @@ const fs = require("fs");
   await clickNav("methods");
   out.methodsText = await page.evaluate(() => document.getElementById("main").innerText);
 
-  const tokViews = hasTokView ? ["summary", "thresholds"] : ["thresholds"];
+  const tokConfigs = [
+    ["summary", "pre_payload"],
+    ["thresholds", "pre_payload"],
+    ["thresholds", "total_tokens"],
+  ];
 
   for (const m of ["on", "off", "side"]) {
     for (const p of ["auto", "all_ids", "both_finished"]) {
@@ -299,26 +321,28 @@ const fs = require("fs");
       await setPair(p);
       out.indep[`${m}|${p}`] = await dumpTable();
 
-      for (const tv of tokViews) {
+      for (const [tv, tb] of tokConfigs) {
         await clickNav("results");
         await setMode(m);
         await setPair(p);
-        if (hasTokView) await setTokView(tv);
+        await setTokView(tv);
+        if (tv === "thresholds") await setThrBasis(tb);
         for (const ex of [false, true]) {
           for (const esx of [false, true]) {
             const curX = await page.$eval('[data-act="expX"]', (b) => b.classList.contains("on"));
             if (curX !== ex) await page.click('[data-act="expX"]');
             const curSX = await page.$eval('[data-act="expSX"]', (b) => b.classList.contains("on"));
             if (curSX !== esx) await page.click('[data-act="expSX"]');
-            out.results[`${m}|${p}|${tv}|${ex ? 1 : 0}|${esx ? 1 : 0}`] = await dumpTable();
+            out.results[`${m}|${p}|${tv}|${tb}|${ex ? 1 : 0}|${esx ? 1 : 0}`] = await dumpTable();
           }
         }
 
         await clickNav("svx");
         await setMode(m);
         await setPair(p);
-        if (hasTokView) await setTokView(tv);
-        out.svx[`${m}|${p}|${tv}`] = await dumpTable();
+        await setTokView(tv);
+        if (tv === "thresholds") await setThrBasis(tb);
+        out.svx[`${m}|${p}|${tv}|${tb}`] = await dumpTable();
       }
     }
   }
@@ -329,22 +353,21 @@ const fs = require("fs");
 """
 
 
-def run_dom_dump(html_path: Path, has_tok_view: bool) -> dict:
+def run_dom_dump(html_path: Path) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         js_path = Path(tmp) / "dump.js"
         out_path = Path(tmp) / "out.json"
         js_path.write_text(NODE_DUMP_SCRIPT, encoding="utf-8")
         subprocess.run(
-            ["node", str(js_path), str(html_path.resolve()), "1" if has_tok_view else "0", str(out_path)],
+            ["node", str(js_path), str(html_path.resolve()), str(out_path)],
             check=True,
         )
         return json.loads(out_path.read_text(encoding="utf-8"))
 
 
-def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
+def verify_dom(dump: dict, gt: dict) -> dict:
     assert dump["errors"] == [], f"Browser errors: {dump['errors']}"
 
-    # Verify removed disclaimers were NOT reintroduced in UI
     visible_blob = dump["overviewText"] + "\n" + dump["methodsText"]
     for forbidden in ["NOT OEP", "NOT READY", "OFFICIAL RESULTS", "Personal study", "not a product"]:
         assert forbidden.lower() not in visible_blob.lower(), f"Forbidden disclaimer reintroduced: {forbidden}"
@@ -357,8 +380,6 @@ def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
 
     def check_p_tooltip(cell: dict, expected_mode: str, expected_rule: str) -> None:
         nonlocal p_tooltips_checked
-        if not is_recreated:
-            return
         t = cell["title"]
         if (
             f"thinking-{expected_mode}" not in t
@@ -371,9 +392,10 @@ def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
     for key, tbl in dump["results"].items():
         if tbl["headerOverlap"]:
             overlaps += 1
-        m_sel, p_sel, tv, ex, esx = key.split("|")
+        m_sel, p_sel, tv, tb, ex, esx = key.split("|")
         modes = ["on", "off"] if m_sel == "side" else [m_sel]
         eds = ["S"] + (["X"] if ex == "1" else []) + (["SX"] if esx == "1" else [])
+        thr_table = gt["pre_thr"] if tb == "pre_payload" else gt["thr"]
         for r_idx, sc in enumerate(CATS):
             row = tbl["rows"][r_idx]
             assert row[0]["text"] == sc
@@ -382,17 +404,14 @@ def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
                 rule = ("all_ids" if m == "on" else "both_finished") if p_sel == "auto" else p_sel
                 rg = gt["raw"][(m, sc, rule)]
                 x_ok = sc in XFULL
-                # n
                 if row[col]["text"] != str(rg["n_U"]):
                     mismatches.append(("results_n", key, sc, row[col]["text"], str(rg["n_U"])))
                 num_cells += 1
                 col += 1
-                # U
                 if row[col]["text"] != fmt_pct(rg["acc_U"]):
                     mismatches.append(("results_U", key, sc, row[col]["text"], fmt_pct(rg["acc_U"])))
                 num_cells += 1
                 col += 1
-                # editors raw
                 for e in eds:
                     if e in ("X", "SX") and not x_ok:
                         if "na" not in row[col]["cls"]:
@@ -403,7 +422,6 @@ def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
                             mismatches.append(("results_raw", key, sc, e, row[col]["text"], fmt_pct(rg[f"acc_{e}"])))
                         num_cells += 1
                     col += 1
-                # acc hyp
                 for e in eds:
                     if e in ("X", "SX") and not x_ok:
                         if "na" not in row[col]["cls"]:
@@ -416,7 +434,6 @@ def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
                         check_p_tooltip(row[col], m, rule)
                         num_cells += 1
                     col += 1
-                # tok hyp
                 for e in eds:
                     if e in ("X", "SX") and not x_ok:
                         for _ in range(4):
@@ -426,24 +443,21 @@ def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
                             col += 1
                     else:
                         tg = gt["tok"][(m, sc, f"{e} vs U")]
-                        expect_badge = f"n={tg['n']}" if (is_recreated and tg["n"] != rg["n_U"]) else None
+                        expect_badge = f"n={tg['n']}" if tg["n"] != rg["n_U"] else None
                         if tv == "summary":
                             exp_save = (expect_badge or "") + fmt_signed_pct(tg["save_pct"])
                             if row[col]["text"] != exp_save or row[col]["subn"] != expect_badge:
                                 mismatches.append(("results_tok_save", key, sc, e, row[col], exp_save))
                             num_cells += 1
                             col += 1
-
                             if row[col]["text"] != fmt_signed_tok(tg["tok_case"]):
                                 mismatches.append(("results_tok_case", key, sc, e, row[col]["text"], fmt_signed_tok(tg["tok_case"])))
                             num_cells += 1
                             col += 1
-
                             if row[col]["text"] != fmt_signed_pct(tg["lo_pct"]):
                                 mismatches.append(("results_tok_lo", key, sc, e, row[col]["text"], fmt_signed_pct(tg["lo_pct"])))
                             num_cells += 1
                             col += 1
-
                             if row[col]["text"] != fmt_p(tg["p_perm"]) or (("sig" in row[col]["cls"]) != (tg["p_perm"] < 0.05)):
                                 mismatches.append(("results_tok_pperm", key, sc, e, row[col], fmt_p(tg["p_perm"])))
                             check_p_tooltip(row[col], m, "both_finished")
@@ -451,7 +465,7 @@ def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
                             col += 1
                         else:
                             for ti, thr in enumerate((0.1, 0.15, 0.2)):
-                                thg = gt["thr"][(m, sc, f"{e} vs U", thr)]
+                                thg = thr_table[(m, sc, f"{e} vs U", thr)]
                                 exp_badge_i = expect_badge if ti == 0 else None
                                 exp_txt = (exp_badge_i or "") + fmt_p(thg["p"])
                                 if row[col]["text"] != exp_txt or (("sig" in row[col]["cls"]) != (thg["p"] < 0.05)):
@@ -459,8 +473,9 @@ def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
                                 check_p_tooltip(row[col], m, "both_finished")
                                 num_cells += 1
                                 col += 1
-                            if row[col]["text"] != fmt_signed_pct(tg["lo_pct"]):
-                                mismatches.append(("results_thr_lo", key, sc, e, row[col]["text"], fmt_signed_pct(tg["lo_pct"])))
+                            exp_lo = tg["pre_lo_pct"] if tb == "pre_payload" else tg["lo_pct"]
+                            if row[col]["text"] != fmt_signed_pct(exp_lo):
+                                mismatches.append(("results_thr_lo", key, sc, e, row[col]["text"], fmt_signed_pct(exp_lo)))
                             num_cells += 1
                             col += 1
 
@@ -499,8 +514,9 @@ def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
     for key, tbl in dump["svx"].items():
         if tbl["headerOverlap"]:
             overlaps += 1
-        m_sel, p_sel, tv = key.split("|")
+        m_sel, p_sel, tv, tb = key.split("|")
         modes = ["on", "off"] if m_sel == "side" else [m_sel]
+        thr_table = gt["pre_thr"] if tb == "pre_payload" else gt["thr"]
         for r_idx, sc in enumerate(["memory_kv", "memory_vector"]):
             row = tbl["rows"][r_idx]
             assert row[0]["text"] == sc
@@ -523,11 +539,12 @@ def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
                         (fmt_p(tg["p_perm"]), tg["p_perm"] < 0.05, "both_finished"),
                     ]
                 else:
+                    exp_lo = tg["pre_lo_pct"] if tb == "pre_payload" else tg["lo_pct"]
                     tok_exp = [
-                        (fmt_p(gt["thr"][(m, sc, "S vs X", 0.1)]["p"]), gt["thr"][(m, sc, "S vs X", 0.1)]["p"] < 0.05, "both_finished"),
-                        (fmt_p(gt["thr"][(m, sc, "S vs X", 0.15)]["p"]), gt["thr"][(m, sc, "S vs X", 0.15)]["p"] < 0.05, "both_finished"),
-                        (fmt_p(gt["thr"][(m, sc, "S vs X", 0.2)]["p"]), gt["thr"][(m, sc, "S vs X", 0.2)]["p"] < 0.05, "both_finished"),
-                        (fmt_signed_pct(tg["lo_pct"]), None, None),
+                        (fmt_p(thr_table[(m, sc, "S vs X", 0.1)]["p"]), thr_table[(m, sc, "S vs X", 0.1)]["p"] < 0.05, "both_finished"),
+                        (fmt_p(thr_table[(m, sc, "S vs X", 0.15)]["p"]), thr_table[(m, sc, "S vs X", 0.15)]["p"] < 0.05, "both_finished"),
+                        (fmt_p(thr_table[(m, sc, "S vs X", 0.2)]["p"]), thr_table[(m, sc, "S vs X", 0.2)]["p"] < 0.05, "both_finished"),
+                        (fmt_signed_pct(exp_lo), None, None),
                     ]
                 for val, sig, p_rule in base_exp + tok_exp:
                     if row[col]["text"] != val or (sig is not None and (("sig" in row[col]["cls"]) != sig)):
@@ -548,7 +565,7 @@ def verify_dom(dump: dict, gt: dict, is_recreated: bool) -> dict:
     }
 
 
-def check_packet_flags(html_path: Path, strict_every_record: bool) -> tuple[int, int]:
+def check_packet_flags(html_path: Path) -> tuple[int, int]:
     html = html_path.read_text(encoding="utf-8")
     m = re.search(r'<script type="application/json" id="packet">(.*?)</script>', html, re.S)
     assert m, f"Missing #packet in {html_path}"
@@ -557,48 +574,31 @@ def check_packet_flags(html_path: Path, strict_every_record: bool) -> tuple[int,
     rec_count = 0
     for dname, dval in pkt["datasets"].items():
         for r in dval["records"]:
-            if strict_every_record or dname != "verify_15pct_s_vs_u":
-                assert r.get("official_settlement") is False, f"Record official_settlement != False in {dname}"
-            else:
-                assert r.get("official_settlement") is not True, f"Record official_settlement == True in {dname}"
+            assert r.get("official_settlement") is False, f"Record official_settlement != False in {dname}"
             rec_count += 1
     return len(pkt["datasets"]), rec_count
 
 
 def main() -> None:
     raw_sha = sha256_file(RAW_CSV)
-    prior_ref_sha = sha256_file(PRIOR_REF_CSV)
-    pref_sha = sha256_file(PREF_HTML)
     recr_sha = sha256_file(RECR_HTML)
     assert raw_sha == EXPECTED_RAW_SHA, f"Raw CSV SHA mismatch: {raw_sha}"
-    assert prior_ref_sha == EXPECTED_PRIOR_REF_SHA, f"Prior ref CSV SHA mismatch: {prior_ref_sha}"
-    assert pref_sha == EXPECTED_PREF_SHA, f"Preferred HTML SHA mismatch: {pref_sha}"
+    assert STEP0_CSV.is_file(), f"Missing Step-0 CSV: {STEP0_CSV}"
 
     df = pd.read_csv(RAW_CSV)
+    df_s0 = pd.read_csv(STEP0_CSV)
     for arm in ARMS:
         assert (df[f"finished_{arm}"] == 1).all(), f"Unfinished scoring slots remain for arm {arm}"
-    gt = compute_independent_ground_truth(df)
-    gt_prior = compute_independent_ground_truth(pd.read_csv(PRIOR_REF_CSV))
+    gt = compute_independent_ground_truth(df, df_s0)
 
-    pref_ds, pref_recs = check_packet_flags(PREF_HTML, strict_every_record=False)
-    recr_ds, recr_recs = check_packet_flags(RECR_HTML, strict_every_record=True)
-
-    pref_dump = run_dom_dump(PREF_HTML, has_tok_view=False)
-    pref_res = verify_dom(pref_dump, gt_prior, is_recreated=False)
-
-    recr_dump = run_dom_dump(RECR_HTML, has_tok_view=True)
-    recr_res = verify_dom(recr_dump, gt, is_recreated=True)
+    recr_ds, recr_recs = check_packet_flags(RECR_HTML)
+    recr_dump = run_dom_dump(RECR_HTML)
+    recr_res = verify_dom(recr_dump, gt)
 
     print("=== Independent Verification Summary ===")
     print(f"Raw CSV SHA-256:       {raw_sha} (MATCH)")
-    print(f"Baseline HTML SHA-256: {pref_sha} (MATCH)")
+    print(f"Step-0 CSV SHA-256:    {sha256_file(STEP0_CSV)}")
     print(f"Recreated HTML SHA-256:{recr_sha}")
-    print(
-        f"Baseline HTML:  {pref_ds} datasets ({pref_recs} records), "
-        f"{pref_res['states']} DOM states, {pref_res['total_data_cells']} data cells "
-        f"({pref_res['numeric_cells']} numeric + {pref_res['na_cells']} NA), "
-        f"overlaps={pref_res['header_overlaps']}, mismatches={len(pref_res['mismatches'])}"
-    )
     print(
         f"Recreated HTML: {recr_ds} datasets ({recr_recs} records), "
         f"{recr_res['states']} DOM states, {recr_res['total_data_cells']} data cells "
@@ -607,8 +607,8 @@ def main() -> None:
         f"overlaps={recr_res['header_overlaps']}, mismatches={len(recr_res['mismatches'])}"
     )
 
-    if pref_res["mismatches"] or recr_res["mismatches"] or pref_res["header_overlaps"] or recr_res["header_overlaps"]:
-        for mm in (pref_res["mismatches"] + recr_res["mismatches"])[:10]:
+    if recr_res["mismatches"] or recr_res["header_overlaps"]:
+        for mm in recr_res["mismatches"][:10]:
             print("MISMATCH:", mm)
         raise SystemExit(1)
 

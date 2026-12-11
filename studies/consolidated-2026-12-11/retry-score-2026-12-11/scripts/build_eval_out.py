@@ -3,10 +3,10 @@
 
 Unofficial consolidation: official_settlement = false.
 Does not touch original live outs or staged inputs (read-only).
+Reads canonical catalog order from studies/clean-start-usx/full/plan.json.
 """
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
 import shutil
@@ -14,8 +14,8 @@ from pathlib import Path
 
 RETRY_DIR = Path(__file__).resolve().parent.parent
 INPUTS_DIR = RETRY_DIR / "inputs"
-REFS_DIR = RETRY_DIR / "refs"
 EVAL_OUT = RETRY_DIR / "eval-out"
+PLAN_PATH = Path("/home/box/cos/thinking-on-evaluate-tree-885daded-2026-12-04/studies/clean-start-usx/full/plan.json")
 
 EXPECTED_INPUT_SHA256 = {
     INPUTS_DIR / "retry39-live" / "run.json": "e289b7a34cbe66e18a5de8d89b41fc65b98be3adb3a14db141f0489225f36be8",
@@ -24,7 +24,6 @@ EXPECTED_INPUT_SHA256 = {
     INPUTS_DIR / "retry39-live" / "attempts.jsonl": "b6aa3dfd256b39f4258def1c3596b397a842924a341e5a57673e303213f99399",
     INPUTS_DIR / "retry39-live" / "result" / "deepseek-flash-thinking-off-U" / "agentic" / "memory" / "rec_sum" / "BFCL_v4_memory_rec_sum_result.json": "5992394f144e2f2bc86595e392b3f829297ee48a73636f7db33f8692af97dcfd",
     INPUTS_DIR / "retry39-live" / "result" / "deepseek-flash-thinking-off-SX" / "multi_turn" / "BFCL_v4_multi_turn_miss_func_result.json": "ada6e16271e915c8cc5c0b1d4606c199393c1f016fb67b675e8ecb0702e1e080",
-    REFS_DIR / "per_case_accuracy_tokens.csv": "6ec92559628eb4b1448fa0cd1e046cdd7d7a57b2995fe6c40a5617be25109e54",
 }
 
 
@@ -50,13 +49,12 @@ def load_raw_jsonl_by_id(path: Path) -> dict[str, str]:
     return out
 
 
-def catalog_order_from_ref_csv(category: str) -> list[str]:
-    ids: list[str] = []
-    with (REFS_DIR / "per_case_accuracy_tokens.csv").open(encoding="utf-8", newline="") as fh:
-        for row in csv.DictReader(fh):
-            if row["thinking_mode"] == "off" and row["category"] == category:
-                ids.append(row["case_id"])
-    return ids
+def catalog_order_from_plan(category: str) -> list[str]:
+    plan = json.loads(PLAN_PATH.read_text(encoding="utf-8"))
+    for cat in plan["categories"]:
+        if cat["category"] == category:
+            return [cid for cid in cat["case_ids"] if "_prereq_" not in cid]
+    raise ValueError(f"Category {category!r} not found in {PLAN_PATH}")
 
 
 def merge_category(
@@ -106,13 +104,12 @@ def main() -> None:
         shutil.rmtree(EVAL_OUT)
     EVAL_OUT.mkdir(parents=True, exist_ok=True)
 
-    # Copy retry ledgers for evaluate summary; empty failures.jsonl (retry skipped 0)
     for fname in ("run.json", "spend.json", "bills.jsonl", "attempts.jsonl"):
         shutil.copy2(INPUTS_DIR / "retry39-live" / fname, EVAL_OUT / fname)
     (EVAL_OUT / "failures.jsonl").write_text("", encoding="utf-8")
 
-    rec_sum_order = catalog_order_from_ref_csv("memory_rec_sum")
-    miss_func_order = catalog_order_from_ref_csv("multi_turn_miss_func")
+    rec_sum_order = catalog_order_from_plan("memory_rec_sum")
+    miss_func_order = catalog_order_from_plan("multi_turn_miss_func")
 
     u_info = merge_category(
         baseline_path=INPUTS_DIR / "baseline-thinking-off-result" / "deepseek-flash-thinking-off-U" / "agentic" / "memory" / "rec_sum" / "BFCL_v4_memory_rec_sum_result.json",

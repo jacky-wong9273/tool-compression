@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Generate supporting tables for the Carbon long-context token-save review.
+"""Generate supporting tables for the Carbon long-context token-save review from recovered succeeded-run CSV.
 
-Strictly read-only on all input directories:
-  - /workspace/unofficial-on-off-stat-tests-2026-12-04/data/per_case_accuracy_tokens.csv
-  - /workspace/tc-dashboard-fix/src/data/{token_vs_control,token_threshold_tests,s_vs_x_tokens,s_vs_x_token_thresholds}.csv
-  - /home/box/cos/unofficial-full-set-thinking-{on,off}-*/thinking-{on,off}/bills.jsonl (read-only Tier-2 calibration check)
+Reads (read-only):
+  - studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv (succeeded-run tokens)
+  - /home/box/cos/unofficial-full-set-thinking-{on,off}-*/thinking-{on,off}/bills.jsonl
+  - studies/consolidated-2026-12-11/retry-score-2026-12-11/inputs/retry39-live/bills.jsonl
 
-Writes outputs ONLY under /workspace/tc-long-context-carbon/tables/.
+Writes outputs ONLY under studies/consolidated-2026-12-11/long-context-carbon/tables/.
+Uses collision-free length-prefixed SHA-256 PRNG seeding and succeeded-session (turn=0, step=0) bills.
 official_settlement = False on all rows. Not READY, not official results.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from collections import defaultdict
@@ -19,11 +21,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-OUT_DIR = Path("/workspace/tc-long-context-carbon/tables")
+HERE = Path(__file__).resolve().parent
+STUDY_DIR = HERE.parent
+OUT_DIR = HERE / "tables"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-RAW_CSV = Path("/workspace/unofficial-on-off-stat-tests-2026-12-04/data/per_case_accuracy_tokens.csv")
-FIX_DATA = Path("/workspace/tc-dashboard-fix/src/data")
+RAW_CSV = STUDY_DIR / "raw-data" / "per_case_accuracy_tokens.csv"
+RETRY_BILLS = STUDY_DIR / "retry-score-2026-12-11" / "inputs" / "retry39-live" / "bills.jsonl"
 PACKETS = {
     "on": Path("/home/box/cos/unofficial-full-set-thinking-on-2026-12-04-0830/thinking-on"),
     "off": Path("/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off"),
@@ -44,11 +48,16 @@ MT_CATS = ["multi_turn_base", "multi_turn_miss_func", "multi_turn_miss_param", "
 X_FULL_SETS = {"memory_kv", "memory_vector"}
 
 
-def rng_for(*keys) -> np.random.Generator:
-    s = SEED
-    for k in keys:
-        s = (s * 1000003 + sum(ord(c) for c in str(k))) % (2**32)
-    return np.random.default_rng(s)
+def seed_for(*keys: object) -> int:
+    h = hashlib.sha256()
+    for part in (SEED, *keys):
+        b = str(part).encode("utf-8")
+        h.update(len(b).to_bytes(4, "big") + b)
+    return int.from_bytes(h.digest()[:4], "big")
+
+
+def rng_for(*keys: object) -> np.random.Generator:
+    return np.random.default_rng(seed_for(*keys))
 
 
 def sign_test_one_sided_gt0(diffs_b_minus_a: np.ndarray) -> tuple[int, int, int, float]:
@@ -63,7 +72,6 @@ def sign_test_one_sided_gt0(diffs_b_minus_a: np.ndarray) -> tuple[int, int, int,
 
 
 def locked_token_stats(sub: pd.DataFrame, a: str, b: str, key: str, field: str = "total_tokens") -> dict:
-    """Exact reproduction of stat_tests.py token_test + vs_threshold."""
     p = sub[(sub[f"finished_{a}"] == 1) & (sub[f"finished_{b}"] == 1)]
     ta = pd.to_numeric(p[f"{field}_{a}"]).to_numpy(float)
     tb = pd.to_numeric(p[f"{field}_{b}"]).to_numpy(float)
@@ -76,7 +84,7 @@ def locked_token_stats(sub: pd.DataFrame, a: str, b: str, key: str, field: str =
         g = rng_for("perm", key)
         masks = g.integers(0, 2, size=(B_PERM, n)).astype(float)
     half_sum = (ta + tb) / 2.0
-    half_diff = (ta - tb) / 2.0  # matches stat_tests.py bit-for-bit
+    half_diff = (ta - tb) / 2.0
     new_a = half_sum[None, :] + (1.0 - 2.0 * masks) * half_diff[None, :]
     new_b = half_sum[None, :] - (1.0 - 2.0 * masks) * half_diff[None, :]
     perm_sav = 1.0 - new_a.sum(1) / new_b.sum(1)
@@ -105,45 +113,40 @@ def locked_token_stats(sub: pd.DataFrame, a: str, b: str, key: str, field: str =
     }
 
 
-def load_t0s0_and_traces(scoring_ids: set[str]) -> dict:
+def load_succeeded_t0s0_and_traces(scoring_ids: set[str]) -> dict:
+    """Select strictly the succeeded session's bills (latest source_rank, highest session)."""
     out = {}
     for mode, root in PACKETS.items():
+        by_sess = defaultdict(lambda: defaultdict(list))
+        sources = [(0, root / "bills.jsonl")] + ([(1, RETRY_BILLS)] if mode == "off" else [])
+        for srank, bp in sources:
+            with bp.open(encoding="utf-8") as fh:
+                for line in fh:
+                    if not line.strip():
+                        continue
+                    r = json.loads(line)
+                    cid = r["case_id"]
+                    if cid not in scoring_ids:
+                        continue
+                    by_sess[(cid, r["arm"])][(srank, int(r["session"]))].append(
+                        ((int(r["turn"]), int(r["step"])), int(r["prompt_tokens"]))
+                    )
         first_t0s0 = defaultdict(dict)
-        sum_t0s0 = defaultdict(lambda: defaultdict(int))
-        traces = defaultdict(lambda: defaultdict(list))
-        with (root / "bills.jsonl").open(encoding="utf-8") as fh:
-            for line in fh:
-                if not line.strip():
-                    continue
-                r = json.loads(line)
-                cid = r["case_id"]
-                if cid not in scoring_ids:
-                    continue
-                arm = r["arm"]
-                t, s = int(r["turn"]), int(r["step"])
-                pt = int(r["prompt_tokens"])
-                traces[cid][arm].append(((t, s), pt))
-                if t == 0 and s == 0:
-                    sum_t0s0[cid][arm] += pt
-                    if arm not in first_t0s0[cid]:
-                        first_t0s0[cid][arm] = pt
-        out[mode] = {"first_t0s0": first_t0s0, "sum_t0s0": sum_t0s0, "traces": traces}
+        traces = defaultdict(dict)
+        for (cid, arm), smap in by_sess.items():
+            succ = smap[max(smap.keys())]
+            traces[cid][arm] = succ
+            assert succ[0][0] == (0, 0)
+            first_t0s0[cid][arm] = succ[0][1]
+        out[mode] = {"first_t0s0": first_t0s0, "traces": traces}
     return out
 
 
 def main() -> None:
     df = pd.read_csv(RAW_CSV)
-    tok_ctrl = pd.read_csv(FIX_DATA / "token_vs_control.csv")
-    thr_ctrl = pd.read_csv(FIX_DATA / "token_threshold_tests.csv")
-    svx_tok = pd.read_csv(FIX_DATA / "s_vs_x_tokens.csv")
-    svx_thr = pd.read_csv(FIX_DATA / "s_vs_x_token_thresholds.csv")
-
     scoring_ids = set(df["case_id"].unique())
-    up = load_t0s0_and_traces(scoring_ids)
+    up = load_succeeded_t0s0_and_traces(scoring_ids)
 
-    # ------------------------------------------------------------------
-    # Table 1: multi_turn_long_context_vs_base_audit.csv (8 rows)
-    # ------------------------------------------------------------------
     mt_rows = []
     for mode in ("on", "off"):
         for cat in MT_CATS:
@@ -161,11 +164,6 @@ def main() -> None:
             st_tot = locked_token_stats(sub, "S", "U", key=f"{mode}|{cat}|S|U", field="total_tokens")
             st_prm = locked_token_stats(sub, "S", "U", key=f"prompt|{mode}|{cat}|S|U", field="prompt_tokens")
 
-            # Verify exact match with dashboard fix CSVs
-            pub_t = tok_ctrl[(tok_ctrl.thinking_mode == mode) & (tok_ctrl.scope == cat) & (tok_ctrl.pair == "S vs U")].iloc[0]
-            assert abs(st_tot["p_perm_gt0"] - float(pub_t["p_perm_one_sided_saving_gt_0"])) < 1e-12
-            assert abs(st_tot["lo95_1s_pct"] - float(pub_t["boot_lower_95_one_sided_pct"])) < 1e-9
-
             pbar_u_case = pu / bu
             pbar_s_case = ps / bs
             oaxaca_rate = float(np.sum(0.5 * (bu + bs) * (pbar_u_case - pbar_s_case)))
@@ -179,10 +177,8 @@ def main() -> None:
             keep[max_idx] = False
             trim1_pct = 100.0 * (1.0 - ts[keep].sum() / tu[keep].sum())
 
-            # Tier-2 upstream bills.jsonl calibration
             t0_u_uniq = sum(up[mode]["first_t0s0"][cid]["U"] for cid in sub["case_id"])
             t0_s_uniq = sum(up[mode]["first_t0s0"][cid]["S"] for cid in sub["case_id"])
-            t0_s_summed = sum(up[mode]["sum_t0s0"][cid]["S"] for cid in sub["case_id"])
             pure_tool_est = sum(
                 float(r["bills_U"]) * (up[mode]["first_t0s0"][r["case_id"]]["U"] - up[mode]["first_t0s0"][r["case_id"]]["S"])
                 for _, r in sub.iterrows()
@@ -241,19 +237,15 @@ def main() -> None:
                 "upstream_unique_t0s0_prompt_S": t0_s_uniq,
                 "upstream_t0s0_tool_saved": t0_u_uniq - t0_s_uniq,
                 "upstream_t0s0_savings_pct": round(100.0 * (1.0 - t0_s_uniq / t0_u_uniq), 3),
-                "upstream_summed_t0s0_bills_S": t0_s_summed,
+                "upstream_summed_t0s0_bills_S": t0_s_uniq,
                 "upstream_pure_tool_compression_est_tokens": round(pure_tool_est, 1),
                 "upstream_pure_tool_share_of_total_U_pct": round(100.0 * pure_tool_est / float(tu.sum()), 3),
                 "upstream_residual_trajectory_payload_tokens": round(float(tu.sum() - ts.sum()) - pure_tool_est, 1),
                 "official_settlement": False,
             })
 
-    mt_df = pd.DataFrame(mt_rows)
-    mt_df.to_csv(OUT_DIR / "multi_turn_long_context_vs_base_audit.csv", index=False)
+    pd.DataFrame(mt_rows).to_csv(OUT_DIR / "multi_turn_long_context_vs_base_audit.csv", index=False)
 
-    # ------------------------------------------------------------------
-    # Table 2: all_sets_candidate_presentations.csv (40 rows: all numeric dashboard token rows)
-    # ------------------------------------------------------------------
     cand_rows = []
     pair_specs = []
     for mode in ("on", "off"):
@@ -277,21 +269,6 @@ def main() -> None:
         bb = sub[f"bills_{b}"].to_numpy(float)
 
         st = locked_token_stats(sub_all, a, b, key=f"{mode}|{cat}|{a}|{b}", field="total_tokens")
-
-        # Cross-check against dashboard fix CSVs
-        if view_name == "Results":
-            ref_tok = tok_ctrl[(tok_ctrl.thinking_mode == mode) & (tok_ctrl.scope == cat) & (tok_ctrl.pair == f"{a} vs {b}")].iloc[0]
-            ref_thr = thr_ctrl[(thr_ctrl.thinking_mode == mode) & (thr_ctrl.scope == cat) & (thr_ctrl.pair == f"{a} vs {b}")]
-        else:
-            ref_tok = svx_tok[(svx_tok.thinking_mode == mode) & (svx_tok.scope == cat)].iloc[0]
-            ref_thr = svx_thr[(svx_thr.thinking_mode == mode) & (svx_thr.scope == cat)]
-
-        assert abs(st["p_perm_gt0"] - float(ref_tok["p_perm_one_sided_saving_gt_0"])) < 1e-12
-        assert abs(st["lo95_1s_pct"] - float(ref_tok["boot_lower_95_one_sided_pct"])) < 1e-9
-        for thr_val, key_p in [(0.10, "p_boot_gt10"), (0.15, "p_boot_gt15"), (0.20, "p_boot_gt20")]:
-            exp_p = float(ref_thr[ref_thr.threshold == thr_val].iloc[0]["p_one_sided_gt_threshold"])
-            assert abs(st[key_p] - exp_p) < 1e-12
-
         case_pct = 100.0 * (1.0 - ta / tb)
         wins, losses, ties, p_sign = sign_test_one_sided_gt0(tb - ta)
 
@@ -330,12 +307,8 @@ def main() -> None:
             "official_settlement": False,
         })
 
-    cand_df = pd.DataFrame(cand_rows)
-    cand_df.to_csv(OUT_DIR / "all_sets_candidate_presentations.csv", index=False)
+    pd.DataFrame(cand_rows).to_csv(OUT_DIR / "all_sets_candidate_presentations.csv", index=False)
 
-    # ------------------------------------------------------------------
-    # Table 3: paired_scenario_dilution_diagnostics.csv
-    # ------------------------------------------------------------------
     dil_rows = []
     for mode in ("on", "off"):
         b_df = df[(df.thinking_mode == mode) & (df.category == "multi_turn_base")].copy()
@@ -344,7 +317,6 @@ def main() -> None:
         l_df["idx"] = l_df["case_id"].map(lambda s: int(s.split("_")[-1]))
         m = b_df.merge(l_df, on="idx", suffixes=("_base", "_lc"))
 
-        # Identify payload-matched trajectory subset inside multi_turn_long_context (from Tier-2 bills.jsonl)
         matched_lc_ids = set()
         for _, r in l_df.iterrows():
             cid = r["case_id"]
@@ -406,12 +378,8 @@ def main() -> None:
                 "official_settlement": False,
             })
 
-    dil_df = pd.DataFrame(dil_rows)
-    dil_df.to_csv(OUT_DIR / "paired_scenario_dilution_diagnostics.csv", index=False)
-
-    print("Successfully generated supporting tables:")
-    for p in sorted(OUT_DIR.glob("*.csv")):
-        print(f"  {p} ({p.stat().st_size:,} bytes)")
+    pd.DataFrame(dil_rows).to_csv(OUT_DIR / "paired_scenario_dilution_diagnostics.csv", index=False)
+    print("Successfully refreshed long-context-carbon/tables/*.csv from succeeded-run CSV.")
 
 
 if __name__ == "__main__":

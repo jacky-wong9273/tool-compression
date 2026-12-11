@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
-"""Regenerate the recreated previous-style static HTML dashboard directly from raw CSV.
+"""Regenerate the recreated previous-style static HTML dashboard from recovered succeeded-run CSV.
 
 Source of truth (read-only):
   studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv
-  Expected SHA-256: ab43ea208a0a78289936715a759e57ccde0b20971446c3344f2992ac186def2b
+  Expected SHA-256: 90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f
+  studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv
 
 Output:
   studies/consolidated-2026-12-11/dashboards/recreated/dashboard.html
 
 Enforces:
   - official_settlement = false everywhere (never claims official or READY).
+  - Succeeded-run token accounting only (exact prompt_tokens + output_tokens from
+    the scored session; failed/interrupted sessions excluded; no USD/cache adjustment).
+  - Collision-free length-prefixed SHA-256 PRNG seeding (resolves NB1 / M1).
   - Strict same-ground rule on every comparison: identical thinking_mode,
     identical scoring case_id sequence on all compared arms, and single explicit
     pairing_rule (prerequisites excluded).
-  - Reengineered token-save presentation keeping previous visual style:
+  - Previous visual style preserved (preferred-previous-style layout, rail, CSS,
+    collapsible X/SX default collapsed, diagonal NA outside memory_kv & memory_vector):
     default Summary view (Save | Tok/case | @ p=0.05 | p (>0%)) with 1-click
-    Token view toggle (Summary | Thresholds -> 10% | 15% | 20% | @ p=0.05).
-  - All 10 Dec revision rules: 14 sets, raw accuracy (U, S, X, SX), two-sided
-    McNemar vs control, collapsible X/SX (default collapsed), S and X
-    independence & S vs X only on memory_kv and memory_vector, diagonal NA on X
-    and SX outside memory_kv and memory_vector, S 15% token cut removed.
+    Token view toggle (Summary | Thresholds -> 10% | 15% | 20% | @ p=0.05) and,
+    in Thresholds view, Pre-payload (bills × Step-0 prompt) default basis so
+    payload-inflated totals are not treated as the long-context threshold base.
 """
 from __future__ import annotations
 
@@ -35,9 +38,10 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 RECREATED_DIR = SCRIPT_DIR.parent
 STUDY_DIR = RECREATED_DIR.parent.parent
 RAW_CSV = STUDY_DIR / "raw-data" / "per_case_accuracy_tokens.csv"
+STEP0_CSV = STUDY_DIR / "raw-data" / "per_case_step0_pre_payload_tokens.csv"
 OUT_HTML = RECREATED_DIR / "dashboard.html"
 
-EXPECTED_RAW_SHA256 = "ab43ea208a0a78289936715a759e57ccde0b20971446c3344f2992ac186def2b"
+EXPECTED_RAW_SHA256 = "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f"
 
 SEED = 20261204
 B_BOOT = 10000
@@ -68,6 +72,8 @@ X_FULL_SETS = ["memory_kv", "memory_vector"]
 X_FULL_SET = set(X_FULL_SETS)
 CONTROL_PAIRS = [("S", "U"), ("X", "U"), ("SX", "U")]
 
+_USED_SEEDS: dict[int, tuple[object, ...]] = {}
+
 
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
@@ -77,11 +83,22 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def seed_for(*keys: object) -> int:
+    """Collision-free length-prefixed SHA-256 32-bit seed (resolves NB1 / M1)."""
+    h = hashlib.sha256()
+    for part in (SEED, *keys):
+        b = str(part).encode("utf-8")
+        h.update(len(b).to_bytes(4, "big") + b)
+    s32 = int.from_bytes(h.digest()[:4], "big")
+    prev = _USED_SEEDS.get(s32)
+    if prev is not None and prev != keys:
+        raise RuntimeError(f"32-bit PRNG seed collision between {prev} and {keys}: {s32}")
+    _USED_SEEDS[s32] = keys
+    return s32
+
+
 def rng_for(*keys: object) -> np.random.Generator:
-    s = SEED
-    for k in keys:
-        s = (s * 1000003 + sum(ord(c) for c in str(k))) % (2**32)
-    return np.random.default_rng(s)
+    return np.random.default_rng(seed_for(*keys))
 
 
 def mcnemar_exact_two_sided(b: int, c: int) -> float:
@@ -125,7 +142,6 @@ def compute_raw_accuracy_row(sub: pd.DataFrame, mode: str, scope: str, rule: str
             assert_same_ground(sa, su, mode, f"raw_accuracy|{mode}|{scope}|{rule}|{a}")
             ca = int(sa[f"correct_allids_{a}"].sum())
         else:
-            # Pairwise shared finished set with control U (same-ground rule vs U)
             mask = (sub[f"finished_{a}"] == 1) & (sub["finished_U"] == 1)
             sa = sub[mask]
             su = sub[mask]
@@ -183,23 +199,39 @@ def compute_accuracy_pair(sub: pd.DataFrame, mode: str, scope: str, a: str, b: s
     }
 
 
-def compute_token_pair(sub: pd.DataFrame, mode: str, scope: str, a: str, b: str) -> tuple[dict, list[dict]]:
+def compute_token_pair(
+    sub: pd.DataFrame,
+    sub_s0: pd.DataFrame,
+    mode: str,
+    scope: str,
+    a: str,
+    b: str,
+) -> tuple[dict, list[dict], list[dict]]:
     n_total = len(sub)
     mask = (sub[f"finished_{a}"] == 1) & (sub[f"finished_{b}"] == 1)
     sa = sub[mask]
     sb = sub[mask]
     assert_same_ground(sa, sb, mode, f"token_pair|{mode}|{scope}|both_finished|{a} vs {b}")
 
+    s0_sub = sub_s0[mask.to_numpy()]
+    assert_same_ground(sa, s0_sub, mode, f"token_pair_step0|{mode}|{scope}|both_finished|{a} vs {b}")
+
     ta = pd.to_numeric(sa[f"total_tokens_{a}"]).to_numpy(float)
     tb = pd.to_numeric(sb[f"total_tokens_{b}"]).to_numpy(float)
     ba = pd.to_numeric(sa[f"bills_{a}"]).to_numpy(float)
     bb = pd.to_numeric(sb[f"bills_{b}"]).to_numpy(float)
+    pa = pd.to_numeric(s0_sub[f"pre_payload_tokens_{a}"]).to_numpy(float)
+    pb = pd.to_numeric(s0_sub[f"pre_payload_tokens_{b}"]).to_numpy(float)
+
     n = len(sa)
     sum_a = int(ta.sum())
     sum_b = int(tb.sum())
     sum_bills_a = int(ba.sum())
     sum_bills_b = int(bb.sum())
+    sum_pre_a = int(pa.sum())
+    sum_pre_b = int(pb.sum())
     obs = 1.0 - float(ta.sum() / tb.sum())
+    obs_pre = 1.0 - float(pa.sum() / pb.sum())
 
     key = f"{mode}|{scope}|{a}|{b}"
     if n <= EXACT_MAX_N:
@@ -231,6 +263,11 @@ def compute_token_pair(sub: pd.DataFrame, mode: str, scope: str, a: str, b: str)
     lo95_two = float(np.quantile(boot, 0.025))
     hi95_two = float(np.quantile(boot, 0.975))
     p_boot_gt0 = float((1 + np.sum(boot <= 0.0)) / (B_BOOT + 1))
+
+    g_boot_pre = rng_for("boot_pre", key)
+    idx_pre = g_boot_pre.integers(0, n, size=(B_BOOT, n))
+    boot_pre = 1.0 - pa[idx_pre].sum(1) / pb[idx_pre].sum(1)
+    lo95_pre_one = float(np.quantile(boot_pre, 0.05))
 
     case_pct = 100.0 * (1.0 - ta / tb)
     median_case_pct = float(np.median(case_pct))
@@ -279,9 +316,14 @@ def compute_token_pair(sub: pd.DataFrame, mode: str, scope: str, a: str, b: str)
         "boot_ci95_two_sided_low": lo95_two,
         "boot_ci95_two_sided_high": hi95_two,
         "p_boot_one_sided_saving_gt_0": p_boot_gt0,
+        "pre_payload_sum_A": sum_pre_a,
+        "pre_payload_sum_B": sum_pre_b,
+        "pre_payload_savings_point_pct": float(100.0 * obs_pre),
+        "pre_payload_boot_lower_95_one_sided_pct": float(100.0 * lo95_pre_one),
     }
 
     thr_recs = []
+    pre_thr_recs = []
     for thr in THRESHOLDS:
         p_gt = float((1 + np.sum(boot <= thr)) / (B_BOOT + 1))
         p_lt = float((1 + np.sum(boot >= thr)) / (B_BOOT + 1))
@@ -292,6 +334,7 @@ def compute_token_pair(sub: pd.DataFrame, mode: str, scope: str, a: str, b: str)
             "arm_B": b,
             "pair": f"{a} vs {b}",
             "label_U_vs_editor": f"{a} vs {b}",
+            "threshold_basis": "total_tokens",
             "pairing_rule": "both_finished",
             "same_case_ids": True,
             "n_total": n_total,
@@ -309,7 +352,85 @@ def compute_token_pair(sub: pd.DataFrame, mode: str, scope: str, a: str, b: str)
             "official_settlement": False,
         })
 
-    return tok_rec, thr_recs
+        p_pre_gt = float((1 + np.sum(boot_pre <= thr)) / (B_BOOT + 1))
+        p_pre_lt = float((1 + np.sum(boot_pre >= thr)) / (B_BOOT + 1))
+        pre_thr_recs.append({
+            "thinking_mode": mode,
+            "scope": scope,
+            "arm_A": a,
+            "arm_B": b,
+            "pair": f"{a} vs {b}",
+            "label_U_vs_editor": f"{a} vs {b}",
+            "threshold_basis": "pre_payload",
+            "pairing_rule": "both_finished",
+            "same_case_ids": True,
+            "n_total": n_total,
+            "n": n,
+            "savings_point_pct": float(100.0 * obs_pre),
+            "raw_total_savings_point_pct": float(100.0 * obs),
+            "saved_tok_per_case": float((sum_b - sum_a) / n),
+            "tok_per_case_B": float(sum_b / n),
+            "pre_tok_per_case_B": float(sum_pre_b / n),
+            "boot_lower_95_one_sided_pct": float(100.0 * lo95_pre_one),
+            "threshold": thr,
+            "threshold_pct": float(100.0 * thr),
+            "p_one_sided_gt_threshold": p_pre_gt,
+            "p_two_sided_equal_threshold": float(min(1.0, 2.0 * min(p_pre_gt, p_pre_lt))),
+            "boot_lower_95_one_sided_minus_threshold": float(lo95_pre_one - thr),
+            "x_applicable": x_app,
+            "official_settlement": False,
+        })
+
+    return tok_rec, thr_recs, pre_thr_recs
+
+
+def compute_long_context_vs_matched_base(dm: pd.DataFrame, mode: str) -> dict:
+    """Scenario-paired diagnostic: multi_turn_long_context S vs U saving relative to matched multi_turn_base."""
+    sub_b = dm[dm["category"] == "multi_turn_base"].copy()
+    sub_l = dm[dm["category"] == "multi_turn_long_context"].copy()
+    sub_b["scenario_idx"] = sub_b["case_id"].map(lambda s: int(str(s).split("_")[-1]))
+    sub_l["scenario_idx"] = sub_l["case_id"].map(lambda s: int(str(s).split("_")[-1]))
+    sub_b = sub_b.sort_values("scenario_idx")
+    sub_l = sub_l.sort_values("scenario_idx")
+    if sub_b["scenario_idx"].tolist() != list(range(200)) or sub_l["scenario_idx"].tolist() != list(range(200)):
+        raise ValueError(f"Scenario index mismatch between multi_turn_base and multi_turn_long_context in {mode}")
+
+    tu_base = pd.to_numeric(sub_b["total_tokens_U"]).to_numpy(float)
+    ts_base = pd.to_numeric(sub_b["total_tokens_S"]).to_numpy(float)
+    tu_lc = pd.to_numeric(sub_l["total_tokens_U"]).to_numpy(float)
+    ts_lc = pd.to_numeric(sub_l["total_tokens_S"]).to_numpy(float)
+
+    saved_base = tu_base - ts_base
+    saved_lc = tu_lc - ts_lc
+    n = len(saved_lc)
+    obs_vs_base_u = float(saved_lc.sum() / tu_base.sum())
+    abs_ratio = float(saved_lc.sum() / saved_base.sum())
+
+    g = rng_for("boot_lc_vs_base", f"{mode}|S|U")
+    idx = g.integers(0, n, size=(B_BOOT, n))
+    boot = saved_lc[idx].sum(1) / tu_base[idx].sum(1)
+    lo95 = float(np.quantile(boot, 0.05))
+    return {
+        "thinking_mode": mode,
+        "scope": "multi_turn_long_context",
+        "reference_base_scope": "multi_turn_base",
+        "pair": "S vs U",
+        "pairing_rule": "both_finished",
+        "same_case_ids": True,
+        "n": n,
+        "saved_tokens_long_context": int(saved_lc.sum()),
+        "saved_tokens_matched_base": int(saved_base.sum()),
+        "abs_saved_ratio_lc_over_base": abs_ratio,
+        "matched_base_sum_U": int(tu_base.sum()),
+        "long_context_sum_U": int(tu_lc.sum()),
+        "payload_inflation_ratio_U": float(tu_lc.sum() / tu_base.sum()),
+        "lc_saved_pct_of_matched_base_U": 100.0 * obs_vs_base_u,
+        "boot_lower_95_one_sided_pct_of_matched_base_U": 100.0 * lo95,
+        "p_one_sided_gt_10pct_of_base_U": float((1 + np.sum(boot <= 0.10)) / (B_BOOT + 1)),
+        "p_one_sided_gt_15pct_of_base_U": float((1 + np.sum(boot <= 0.15)) / (B_BOOT + 1)),
+        "p_one_sided_gt_20pct_of_base_U": float((1 + np.sum(boot <= 0.20)) / (B_BOOT + 1)),
+        "official_settlement": False,
+    }
 
 
 def compute_independence_tokens(sub: pd.DataFrame, mode: str, scope: str) -> dict:
@@ -426,12 +547,14 @@ def compute_independence_accuracy(sub: pd.DataFrame, mode: str, scope: str, rule
     }
 
 
-def build_packet(df: pd.DataFrame) -> dict:
-    # Verify global CSV invariants & zero prerequisites
-    if len(df) != 6254:
-        raise ValueError(f"Expected 6,254 scoring rows, got {len(df)}")
+def build_packet(df: pd.DataFrame, df_s0: pd.DataFrame) -> dict:
+    _USED_SEEDS.clear()
+    if len(df) != 6254 or len(df_s0) != 6254:
+        raise ValueError(f"Expected 6,254 scoring rows, got df={len(df)}, step0={len(df_s0)}")
     if df["case_id"].str.contains("prereq", case=False).any():
         raise ValueError("Prerequisite rows found in scoring CSV!")
+    if df["case_id"].tolist() != df_s0["case_id"].tolist() or df["thinking_mode"].tolist() != df_s0["thinking_mode"].tolist():
+        raise ValueError("Row alignment mismatch between per_case_accuracy_tokens.csv and per_case_step0_pre_payload_tokens.csv")
     on_ids = df[df["thinking_mode"] == "on"]["case_id"].tolist()
     off_ids = df[df["thinking_mode"] == "off"]["case_id"].tolist()
     if set(on_ids) != set(off_ids) or len(set(on_ids)) != 3127:
@@ -444,40 +567,53 @@ def build_packet(df: pd.DataFrame) -> dict:
     acc_ctrl_rows = []
     tok_ctrl_rows = []
     thr_ctrl_rows = []
+    pre_thr_ctrl_rows = []
     ind_tok_rows = []
     ind_acc_rows = []
     svx_acc_rows = []
     svx_tok_rows = []
     svx_thr_rows = []
+    svx_pre_thr_rows = []
+    lc_base_rows = []
 
     for mode in MODES:
         dm = df[df["thinking_mode"] == mode]
+        dm_s0 = df_s0[df_s0["thinking_mode"] == mode]
         for scope in CATS:
             sub = dm[dm["category"] == scope]
+            sub_s0 = dm_s0[dm_s0["category"] == scope]
             for rule in RULES:
                 raw_rows.append(compute_raw_accuracy_row(sub, mode, scope, rule))
                 for a, b in CONTROL_PAIRS:
                     acc_ctrl_rows.append(compute_accuracy_pair(sub, mode, scope, a, b, rule))
             for a, b in CONTROL_PAIRS:
-                t_rec, th_recs = compute_token_pair(sub, mode, scope, a, b)
+                t_rec, th_recs, pth_recs = compute_token_pair(sub, sub_s0, mode, scope, a, b)
                 tok_ctrl_rows.append(t_rec)
                 thr_ctrl_rows.extend(th_recs)
+                pre_thr_ctrl_rows.extend(pth_recs)
 
         for scope in X_FULL_SETS:
             sub = dm[dm["category"] == scope]
+            sub_s0 = dm_s0[dm_s0["category"] == scope]
             ind_tok_rows.append(compute_independence_tokens(sub, mode, scope))
             for rule in RULES:
                 ind_acc_rows.append(compute_independence_accuracy(sub, mode, scope, rule))
                 svx_acc_rows.append(compute_accuracy_pair(sub, mode, scope, "S", "X", rule))
-            t_rec, th_recs = compute_token_pair(sub, mode, scope, "S", "X")
+            t_rec, th_recs, pth_recs = compute_token_pair(sub, sub_s0, mode, scope, "S", "X")
             svx_tok_rows.append(t_rec)
             svx_thr_rows.extend(th_recs)
+            svx_pre_thr_rows.extend(pth_recs)
+
+        lc_base_rows.append(compute_long_context_vs_matched_base(dm, mode))
 
     packet = {
         "official_settlement": False,
         "title": "Tool compression",
-        "snapshot": "Recreated previous-style dashboard · 11 Dec 2026",
+        "snapshot": "Recreated previous-style dashboard · 12 Dec 2026 (succeeded-run tokens)",
         "raw_csv_sha256": EXPECTED_RAW_SHA256,
+        "step0_csv_sha256": sha256_file(STEP0_CSV),
+        "billing_rule": "succeeded_run_only_exact_prompt_plus_output_no_cost_no_cache_adjustment",
+        "prng_seeding": "length_prefixed_sha256",
         "cats": CATS,
         "x_full_sets": X_FULL_SETS,
         "thresholds": list(THRESHOLDS),
@@ -485,11 +621,13 @@ def build_packet(df: pd.DataFrame) -> dict:
         "b_boot": B_BOOT,
         "b_perm": B_PERM,
         "default_pairing": {"on": "all_ids", "off": "both_finished"},
+        "default_threshold_basis": "pre_payload",
         "same_ground_rule": {
             "same_thinking_mode": True,
             "same_case_ids_on_both_arms": True,
             "same_pairing_rule": True,
             "prerequisites_excluded": True,
+            "succeeded_run_tokens_only": True,
             "unfinished_scoring_slots": 0,
             "off_memory_rec_sum_both_finished_n": 155,
             "off_memory_rec_sum_total_scoring_n": 155,
@@ -499,6 +637,7 @@ def build_packet(df: pd.DataFrame) -> dict:
             "accuracy_vs_control": "H0: accuracy of the editor equals accuracy of U (two-sided paired McNemar exact on same case_ids)",
             "token_save_gt0": "H1: cohort token savings 1 − ΣT_editor / ΣT_U > 0% (one-sided paired within-case sign-flip permutation on both-finished same case_ids)",
             "token_save_at_p05": "One-sided 95% lower case-bootstrap bound on cohort token savings (5th percentile, where one-sided bootstrap p = 0.05)",
+            "token_save_pre_payload_thresholds": "H1: pre-payload prompt compression 1 − Σ(bills_editor·P0_editor)/Σ(bills_U·P0_U) > 10% / 15% / 20% (one-sided paired case bootstrap on exact provider Step-0 prompt × succeeded-run bills; strips post-Step-0 tool-return payload inflation)",
             "token_save_10": "H1: cohort token savings > 10% (one-sided paired case-level bootstrap on both-finished same case_ids)",
             "token_save_15": "H1: cohort token savings > 15% (one-sided paired case-level bootstrap on both-finished same case_ids)",
             "token_save_20": "H1: cohort token savings > 20% (one-sided paired case-level bootstrap on both-finished same case_ids)",
@@ -512,15 +651,17 @@ def build_packet(df: pd.DataFrame) -> dict:
             "accuracy_vs_control": {"source": "raw-data/per_case_accuracy_tokens.csv", "records": acc_ctrl_rows},
             "token_vs_control": {"source": "raw-data/per_case_accuracy_tokens.csv", "records": tok_ctrl_rows},
             "token_threshold_tests": {"source": "raw-data/per_case_accuracy_tokens.csv", "records": thr_ctrl_rows},
+            "token_pre_payload_threshold_tests": {"source": "raw-data/per_case_step0_pre_payload_tokens.csv", "records": pre_thr_ctrl_rows},
             "independence_tokens": {"source": "raw-data/per_case_accuracy_tokens.csv", "records": ind_tok_rows},
             "independence_accuracy_multiplicative": {"source": "raw-data/per_case_accuracy_tokens.csv", "records": ind_acc_rows},
             "s_vs_x_accuracy": {"source": "raw-data/per_case_accuracy_tokens.csv", "records": svx_acc_rows},
             "s_vs_x_tokens": {"source": "raw-data/per_case_accuracy_tokens.csv", "records": svx_tok_rows},
             "s_vs_x_token_thresholds": {"source": "raw-data/per_case_accuracy_tokens.csv", "records": svx_thr_rows},
+            "s_vs_x_pre_payload_thresholds": {"source": "raw-data/per_case_step0_pre_payload_tokens.csv", "records": svx_pre_thr_rows},
+            "long_context_vs_matched_base": {"source": "raw-data/per_case_accuracy_tokens.csv", "records": lc_base_rows},
         },
     }
 
-    # Verify official_settlement is strictly False on top level and every record
     assert packet["official_settlement"] is False
     for dname, dval in packet["datasets"].items():
         for r in dval["records"]:
@@ -679,6 +820,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     expandSX: false,
     pairingMode: "auto", // auto | all_ids | both_finished
     tokenView: "summary", // summary | thresholds
+    thrBasis: "pre_payload", // pre_payload | total_tokens
   };
 
   const main = document.getElementById("main");
@@ -787,6 +929,10 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     DS.token_threshold_tests.records.forEach((r) => {
       thr.set([r.thinking_mode, r.scope, r.pair, String(r.threshold)].join("|"), r);
     });
+    const preThr = new Map();
+    DS.token_pre_payload_threshold_tests.records.forEach((r) => {
+      preThr.set([r.thinking_mode, r.scope, r.pair, String(r.threshold)].join("|"), r);
+    });
     const indT = new Map();
     DS.independence_tokens.records.forEach((r) => {
       indT.set([r.thinking_mode, r.scope].join("|"), r);
@@ -807,7 +953,15 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     DS.s_vs_x_token_thresholds.records.forEach((r) => {
       sxThr.set([r.thinking_mode, r.scope, String(r.threshold)].join("|"), r);
     });
-    return { raw, acc, tok, thr, indT, indA, sxAcc, sxTok, sxThr };
+    const sxPreThr = new Map();
+    DS.s_vs_x_pre_payload_thresholds.records.forEach((r) => {
+      sxPreThr.set([r.thinking_mode, r.scope, String(r.threshold)].join("|"), r);
+    });
+    const lcBase = new Map();
+    DS.long_context_vs_matched_base.records.forEach((r) => {
+      lcBase.set([r.thinking_mode, r.scope, r.pair].join("|"), r);
+    });
+    return { raw, acc, tok, thr, preThr, indT, indA, sxAcc, sxTok, sxThr, sxPreThr, lcBase };
   }
 
   const IX = indexBy();
@@ -865,12 +1019,20 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
 
   function tokenThrTip(thrRow, tokRow, extraNote) {
     if (!thrRow) return "";
+    const isPre = state.thrBasis === "pre_payload";
+    const basisLbl = isPre ? "Pre-payload (bills × Step-0 prompt)" : "Total tokens (unadjusted)";
+    const lcDiag = IX.lcBase.get([thrRow.thinking_mode, thrRow.scope, thrRow.pair].join("|"));
+    const lcNote = lcDiag
+      ? ` · vs matched multi_turn_base: ${lcDiag.abs_saved_ratio_lc_over_base.toFixed(2)}× abs saved (${fmtSignedPct(lcDiag.lc_saved_pct_of_matched_base_U, 1)} of base U)`
+      : "";
     const base = tokRow
-      ? `Save = ${fmtSignedPct(tokRow.savings_point_pct, 1)}, ${fmtSignedTok(tokRow.saved_tok_per_case)} tok/case, ${thrRow.arm_B} = ${fmtUnsignedTok(tokRow.tok_per_case_B)} tok/case`
+      ? (isPre
+          ? `Pre-payload save = ${fmtSignedPct(thrRow.savings_point_pct, 1)}, raw cohort save = ${fmtSignedPct(tokRow.savings_point_pct, 1)}, ${fmtSignedTok(tokRow.saved_tok_per_case)} tok/case`
+          : `Save = ${fmtSignedPct(tokRow.savings_point_pct, 1)}, ${fmtSignedTok(tokRow.saved_tok_per_case)} tok/case, ${thrRow.arm_B} = ${fmtUnsignedTok(tokRow.tok_per_case_B)} tok/case`)
       : `Save = ${fmtSignedPct(thrRow.savings_point_pct, 1)}`;
     const nStr = fmtSameGroundN(thrRow.n, thrRow.n_total);
     const note = extraNote ? ` · ${extraNote}` : "";
-    return `thinking-${thrRow.thinking_mode} · ${thrRow.pair} · ${nStr} · pairing = both_finished · 1-sided case bootstrap H1: save > ${thrRow.threshold_pct.toFixed(0)}% (${base})${note}`;
+    return `thinking-${thrRow.thinking_mode} · ${thrRow.pair} · ${nStr} · pairing = both_finished · basis = ${basisLbl} · 1-sided case bootstrap H1: save > ${thrRow.threshold_pct.toFixed(0)}% (${base})${lcNote}${note}`;
   }
 
   function renderTokenBlockCells(tokRow, thrLookup, sep0, rowAccN, rowAccRule) {
@@ -909,10 +1071,13 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       html += `<td class="num${sep}${sig ? " sig" : ""}" title="${esc(tip)}">${badge}<span class="p">${esc(fmtP(pVal))}</span></td>`;
     });
     const any = thrLookup(THRS[0]) || tokRow;
+    const isPre = state.thrBasis === "pre_payload";
+    const basisNote = isPre ? "pre-payload (bills × Step-0 prompt)" : "total tokens (unadjusted)";
     const boundTip = tokRow
-      ? tokenSummaryTip(tokRow, `1-sided 95% lower case-bootstrap bound (B=${packet.b_boot})` + (mismatchNote ? ` · ${mismatchNote}` : ""))
+      ? tokenSummaryTip(tokRow, `1-sided 95% lower case-bootstrap bound on ${basisNote} (B=${packet.b_boot})` + (mismatchNote ? ` · ${mismatchNote}` : ""))
       : "";
-    html += `<td class="num"${boundTip ? ` title="${esc(boundTip)}"` : ""}>${any ? esc(fmtSignedPct(any.boot_lower_95_one_sided_pct, 1)) : "—"}</td>`;
+    const boundVal = any ? (isPre && any.boot_lower_95_one_sided_pct != null ? any.boot_lower_95_one_sided_pct : tokRow.boot_lower_95_one_sided_pct) : null;
+    html += `<td class="num"${boundTip ? ` title="${esc(boundTip)}"` : ""}>${boundVal != null ? esc(fmtSignedPct(boundVal, 1)) : "—"}</td>`;
     return html;
   }
 
@@ -937,17 +1102,24 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       ["thresholds", "Thresholds"],
     ].map(([v, lab]) => `<button type="button" class="${state.tokenView === v ? "on" : ""}" data-act="tokview" data-value="${v}">${lab}</button>`).join("");
 
+    const thrBases = [
+      ["pre_payload", "Pre-payload"],
+      ["total_tokens", "Total tokens"],
+    ].map(([v, lab]) => `<button type="button" class="${state.thrBasis === v ? "on" : ""}" data-act="thrbasis" data-value="${v}">${lab}</button>`).join("");
+
     const xBtn = `<button type="button" class="tog ${state.expandX ? "on" : ""}" data-act="expX"><span class="dot"></span>${state.expandX ? "X columns shown" : "Expand X"}</button>`;
     const sxBtn = `<button type="button" class="tog ${state.expandSX ? "on" : ""}" data-act="expSX"><span class="dot"></span>${state.expandSX ? "SX columns shown" : "Expand SX"}</button>`;
 
     const showPair = state.view === "results" || state.view === "svx" || state.view === "indep";
     const showTokView = state.view === "results" || state.view === "svx";
+    const showThrBasis = showTokView && state.tokenView === "thresholds";
     const showExpand = state.view === "results";
 
     return `<div class="filters">
       <div class="fl"><span class="k">Thinking</span><div class="seg" role="radiogroup">${modes}</div></div>
       ${showPair ? `<div class="fl"><span class="k">Accuracy pairing</span><div class="seg" role="radiogroup">${rules}</div></div>` : ""}
       ${showTokView ? `<div class="fl"><span class="k">Token view</span><div class="seg" role="radiogroup">${tokViews}</div></div>` : ""}
+      ${showThrBasis ? `<div class="fl"><span class="k">Threshold basis</span><div class="seg" role="radiogroup">${thrBases}</div></div>` : ""}
       ${showExpand ? `<div class="fl"><span class="k">Columns</span>${xBtn}${sxBtn}</div>` : ""}
       <div class="spacer"></div>
     </div>`;
@@ -962,12 +1134,15 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     const eds = editorsVisible();
     const one = modes.length === 1;
     const isSum = state.tokenView === "summary";
+    const isPre = state.thrBasis === "pre_payload";
     const title = `Results · ${one ? "thinking " + modes[0] : "side by side"}`;
     const sub = isSum
-      ? `14 scoring sets vs control U (same thinking mode, case ids, and pairing rule; prerequisites excluded). Accuracy H0: equal accuracy (two-sided McNemar). Token-save: cohort Save, Tok/case, 95% lower bound (@ p=0.05), and sign-flip p (&gt;0%).`
-      : `14 scoring sets vs control U (same thinking mode, case ids, and pairing rule; prerequisites excluded). Accuracy H0: equal accuracy (two-sided McNemar). Token-save H1: savings &gt; 10% / 15% / 20% (case bootstrap); last column is savings at p = 0.05.`;
+      ? `14 scoring sets vs control U (same thinking mode, case ids, and pairing rule; prerequisites &amp; failed-try sessions excluded). Accuracy H0: equal accuracy (two-sided McNemar). Token-save: cohort Save, Tok/case, 95% lower bound (@ p=0.05), and sign-flip p (&gt;0%).`
+      : (isPre
+          ? `14 scoring sets vs control U (same thinking mode, case ids, and pairing rule; prerequisites &amp; failed-try sessions excluded). Token-save H1: pre-payload prompt compression (bills × Step-0 prompt) &gt; 10% / 15% / 20% (case bootstrap); last column is @ p=0.05.`
+          : `14 scoring sets vs control U (same thinking mode, case ids, and pairing rule; prerequisites &amp; failed-try sessions excluded). Token-save H1: unadjusted total-token savings &gt; 10% / 15% / 20% (case bootstrap; payload-inflated on multi_turn_long_context); last column is @ p=0.05.`);
 
-    const rawN = 2 + eds.length; // n + U + editors
+    const rawN = 2 + eds.length;
     const accN = eds.length;
     const tokN = eds.length * 4;
     const perMode = rawN + accN + tokN;
@@ -988,7 +1163,9 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
         eds.forEach((e, i) => {
           const hypTxt = isSum
             ? `1 − ΣT_${e}/ΣT_U · 95% LB · perm &gt;0%`
-            : `H1: &gt; 10 / 15 / 20% · @ p=0.05 = 95% LB`;
+            : (isPre
+                ? `Pre-payload (bills×P0) &gt; 10/15/20% · @ p=0.05`
+                : `Unadj. total &gt; 10 / 15 / 20% · @ p=0.05`);
           h += `<th class="${i === 0 ? "sep" : ""}" colspan="4">Token-save · ${e} vs U<br><span class="hyp">${hypTxt}</span></th>`;
         });
         return h;
@@ -1072,7 +1249,8 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
           return;
         }
         const tokRow = IX.tok.get([m, scope, e + " vs U"].join("|"));
-        const thrLookup = (thr) => IX.thr.get([m, scope, e + " vs U", String(thr)].join("|"));
+        const thrMap = state.thrBasis === "pre_payload" ? IX.preThr : IX.thr;
+        const thrLookup = (thr) => thrMap.get([m, scope, e + " vs U", String(thr)].join("|"));
         html += renderTokenBlockCells(tokRow, thrLookup, sep0, nVal, rule);
       });
       return html;
@@ -1091,13 +1269,15 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       <tr class="sub2">${subHeads()}</tr>`;
 
     const footTxt = isSum
-      ? `Same-ground rule: every p-value pairs identical scoring case_ids within the same thinking mode and pairing rule (prerequisites excluded; all 4 arms finished 3,127/3,127 scoring cases per mode, including thinking-off memory_rec_sum n = 155 and multi_turn_miss_func n = 200). Save = 1 − ΣT_editor / ΣT_U; @ p=0.05 = 95% 1-sided bootstrap LB; p (>0%) = 1-sided paired sign-flip permutation. Green: p < 0.05.`
-      : `Same-ground rule: every p-value pairs identical scoring case_ids within the same thinking mode and pairing rule (prerequisites excluded; all 4 arms finished 3,127/3,127 scoring cases per mode, including thinking-off memory_rec_sum n = 155 and multi_turn_miss_func n = 200). Fixed 10% / 15% / 20% columns test 1-sided bootstrap H1: Save > threshold (diluted on multi_turn_long_context by large tool-return context payloads). Green: p < 0.05.`;
+      ? `Same-ground rule: every p-value pairs identical scoring case_ids within the same thinking mode and pairing rule (prerequisites &amp; failed-try sessions excluded; all 4 arms finished 3,127/3,127 scoring cases per mode). Save = 1 − ΣT_editor / ΣT_U (succeeded-run prompt + output tokens); @ p=0.05 = 95% 1-sided bootstrap LB; p (>0%) = 1-sided paired sign-flip permutation. Green: p < 0.05.`
+      : (isPre
+          ? `Same-ground rule: every p-value pairs identical scoring case_ids within the same thinking mode and pairing rule (prerequisites &amp; failed-try sessions excluded). Pre-payload basis evaluates 1 − Σ(bills_editor·P0_editor)/Σ(bills_U·P0_U) using exact provider Turn-0 Step-0 prompt tokens × succeeded-run bills (avoiding post-Step-0 tool-return payload inflation on multi_turn_long_context). Green: p < 0.05.`
+          : `Same-ground rule: every p-value pairs identical scoring case_ids within the same thinking mode and pairing rule (prerequisites &amp; failed-try sessions excluded). Unadjusted Total tokens basis evaluates 1 − ΣT_editor / ΣT_U against 10% / 15% / 20% (note: payload-inflated totals on multi_turn_long_context are not a context-stripped base; use Pre-payload basis or Summary). Green: p < 0.05.`);
 
     return `${headHtml(esc(title), sub)}
       ${filtersHtml()}
       <div class="content"><div class="panel">
-        <div class="ph"><h2>Control comparisons</h2><span class="meta">Same case_ids &amp; thinking mode per test · X / SX numeric only on memory_kv &amp; memory_vector</span></div>
+        <div class="ph"><h2>Control comparisons</h2><span class="meta">Succeeded-run tokens · same case_ids &amp; thinking mode · X / SX numeric only on memory_kv &amp; memory_vector</span></div>
         <div class="pb"><table class="mx"><thead>${thead}</thead><tbody>${body}</tbody></table></div>
         <div class="pf">${footTxt}</div>
       </div></div>`;
@@ -1155,7 +1335,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     return `${headHtml(esc(title), sub)}
       ${filtersHtml()}
       <div class="content"><div class="panel">
-        <div class="ph"><h2>Independence of S and X</h2><span class="meta">Same 155 case_ids across U, S, X, SX · bootstrap B=${esc(packet.b_boot)} · seed ${esc(packet.seed)}</span></div>
+        <div class="ph"><h2>Independence of S and X</h2><span class="meta">Same 155 case_ids across U, S, X, SX · bootstrap B=${esc(packet.b_boot)} · SHA-256 seed ${esc(packet.seed)}</span></div>
         <div class="pb"><table class="mx">
           <thead>
             <tr><th class="l" rowspan="3">Set</th>${modeHead}</tr>
@@ -1172,10 +1352,11 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     const modes = viewModes();
     const one = modes.length === 1;
     const isSum = state.tokenView === "summary";
+    const isPre = state.thrBasis === "pre_payload";
     const title = `S vs X · ${one ? "thinking " + modes[0] : "side by side"}`;
     const sub = isSum
       ? `Only memory_kv and memory_vector (same thinking mode, 155 case_ids, and pairing rule). Accuracy H0: acc(S) = acc(X) (two-sided McNemar). Token-save of S relative to X: Save, Tok/case, @ p=0.05, and sign-flip p (&gt;0%).`
-      : `Only memory_kv and memory_vector (same thinking mode, 155 case_ids, and pairing rule). Accuracy H0: acc(S) = acc(X) (two-sided McNemar). Token-save of S relative to X: H1 savings &gt; 10% / 15% / 20% and @ p=0.05.`;
+      : `Only memory_kv and memory_vector (same thinking mode, 155 case_ids, and pairing rule). Accuracy H0: acc(S) = acc(X) (two-sided McNemar). Token-save of S relative to X (${isPre ? "Pre-payload bills × Step-0 prompt" : "Total tokens"}): H1 savings &gt; 10% / 15% / 20% and @ p=0.05.`;
     const sets = ["memory_kv", "memory_vector"];
 
     function cells(scope, m) {
@@ -1200,7 +1381,8 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
         : "";
       html += `<td class="num sep${aSig ? " sig" : ""}"${accTip ? ` title="${esc(accTip)}"` : ""}><span class="p">${esc(fmtP(ap))}</span></td>`;
 
-      const thrLookup = (thr) => IX.sxThr.get([m, scope, String(thr)].join("|"));
+      const sxThrMap = state.thrBasis === "pre_payload" ? IX.sxPreThr : IX.sxThr;
+      const thrLookup = (thr) => sxThrMap.get([m, scope, String(thr)].join("|"));
       html += renderTokenBlockCells(tok, thrLookup, true, nVal, rule);
       return html;
     }
@@ -1208,7 +1390,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     const modeHead = modes.map((m) => `<th class="sep" colspan="8">thinking-${esc(m)} · acc: ${esc(pairingFor(m))} · tok: both_finished</th>`).join("");
     const tokHyp = isSum
       ? `both_finished · 1 − ΣT_S/ΣT_X · 95% LB · perm &gt;0%`
-      : `both_finished · 1 − ΣT_S/ΣT_X · H1: &gt; 10/15/20%`;
+      : (isPre ? `both_finished · Pre-payload (bills×P0) &gt; 10/15/20%` : `both_finished · 1 − ΣT_S/ΣT_X · H1: &gt; 10/15/20%`);
     const secHead = modes.map((m) => `
       <th class="sep" colspan="3">Raw accuracy<br><span class="hyp">same case_ids (${esc(pairingFor(m))})</span></th>
       <th class="sep">Accuracy hypothesis<br><span class="hyp">H0: S = X (${esc(pairingFor(m))})</span></th>
@@ -1235,7 +1417,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
           </thead>
           <tbody>${body}</tbody>
         </table></div>
-        <div class="pf">Positive token saving means S used fewer tokens than X (1 − ΣT_S / ΣT_X on both-finished same case_ids). Green: p &lt; 0.05.</div>
+        <div class="pf">Positive token saving means S used fewer tokens than X on both-finished same case_ids. Green: p &lt; 0.05.</div>
       </div></div>`;
   }
 
@@ -1247,10 +1429,10 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       const r = IX.raw.get(["on", scope, "all_ids"].join("|"));
       return sum + (r && r.n_U ? r.n_U : 0);
     }, 0);
-    return `${headHtml("Tool compression", "14 scoring sets · editors S, X, SX vs control U")}
+    return `${headHtml("Tool compression", "14 scoring sets · editors S, X, SX vs control U · succeeded-run tokens")}
       ${filtersHtml()}
       <div class="content"><div class="panel">
-        <div class="ph"><h2>Overview</h2><span class="meta">Same-ground paired comparisons · prerequisites excluded</span></div>
+        <div class="ph"><h2>Overview</h2><span class="meta">Same-ground paired comparisons · prerequisites &amp; failed-try sessions excluded</span></div>
         <div class="pb"><div class="ovgrid">
           <div class="card"><div class="k">Scoring sets</div><div class="v">${sets}</div><div class="s">${totalCases.toLocaleString("en-US")} scoring cases per mode · catalog order</div></div>
           <div class="card"><div class="k">Arms</div><div class="v">U · S · X · SX</div><div class="s">Control comparisons pair identical case_ids vs U</div></div>
@@ -1258,21 +1440,21 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
           <div class="card"><div class="k">Thinking</div><div class="v" style="font-size:15px">${esc(modes.map((m) => "thinking-" + m).join(" · "))}</div><div class="s">On, off, or side by side</div></div>
         </div>
         <div class="methods" style="padding-top:0">
-          <p>Open <b>Results</b> for the 14-set control table (default <b>Summary</b> token view shows <b>Save | Tok/case | @ p=0.05 | p (&gt;0%)</b>; toggle <b>Thresholds</b> for <b>10% | 15% | 20% | @ p=0.05</b>). <b>Independence</b> and <b>S vs X</b> cover the two sets where X is applied on 100% of cases.</p>
+          <p>Open <b>Results</b> for the 14-set control table (default <b>Summary</b> token view shows <b>Save | Tok/case | @ p=0.05 | p (&gt;0%)</b> on succeeded-run tokens; toggle <b>Thresholds</b> for <b>10% | 15% | 20% | @ p=0.05</b> with <b>Pre-payload</b> default basis). <b>Independence</b> and <b>S vs X</b> cover the two sets where X is applied on 100% of cases.</p>
         </div>
         </div>
       </div></div>`;
   }
 
   function renderMethods() {
-    return `${headHtml("Data &amp; methods", "Same-ground pairing rule, estimators, and hypothesis tests")}
+    return `${headHtml("Data &amp; methods", "Same-ground pairing rule, succeeded-run token accounting, estimators, and hypothesis tests")}
       ${filtersHtml()}
       <div class="content"><div class="panel"><div class="pb"><div class="methods">
-        <section><h2>Same-ground rule (enforced on every comparison)</h2>
+        <section><h2>Same-ground &amp; succeeded-run rules (enforced on every comparison)</h2>
           <ul>
             <li>Every displayed p-value and delta compares arms under the <b>same thinking mode</b>, on the <b>exact same scoring case_ids</b>, using a <b>single pairing rule</b>. Hover any cell to inspect thinking mode, paired <i>n</i>, and pairing rule.</li>
-            <li><b>Prerequisites are not scoring cases</b> and are excluded from all 14 sets (3,127 scoring cases per mode).</li>
-            <li>In both <b>thinking-on</b> and <b>thinking-off</b>, all four arms (<b>U, S, X, SX</b>) finished 3,127 / 3,127 scoring cases (0 unfinished scoring slots after scoring the 31 completed thinking-off retry cases: 30 U customer cases on <code>memory_rec_sum</code> → shared paired <i>n</i> = 155, and 1 SX case <code>multi_turn_miss_func_178</code> → shared paired <i>n</i> = 200). Consequently, <i>all_ids</i> and <i>both_finished</i> evaluate on the exact same 3,127 scoring case_ids per mode.</li>
+            <li><b>Succeeded-run tokens only:</b> failed or interrupted trials are evaluation procedure, not study results. Every scored slot counts exact provider <code>prompt_tokens + output_tokens</code> strictly from the succeeded session matching the scored BFCL trajectory (zero USD weighting, zero cache-hit discounting).</li>
+            <li><b>Prerequisites excluded:</b> non-scoring prerequisite chain steps (<code>*_prereq_*</code>) are excluded from all 14 sets (3,127 scoring cases per mode; 0 unfinished scoring slots across all 4 arms in both modes).</li>
           </ul>
         </section>
         <section><h2>Comparisons &amp; NA masking</h2>
@@ -1280,24 +1462,23 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
         </section>
         <section><h2>Accuracy</h2>
           <ul>
-            <li>H0: accuracy of the editor equals accuracy of U (or S equals X in <b>S vs X</b>), tested by two-sided exact paired McNemar on discordant pairs.</li>
-            <li>Default <b>Auto</b> pairing: <i>all_ids</i> on thinking-on and <i>both_finished</i> on thinking-off (with 0 unfinished scoring slots in both modes, both pairing rules share the identical <i>n_total</i> scoring case_ids on every set).</li>
+            <li>H0: accuracy of the editor equals accuracy of U (or S equals X in <b>S vs X</b>), tested by two-sided exact paired McNemar on discordant pairs (unadjusted per-set α = 0.05).</li>
+            <li>Default <b>Auto</b> pairing: <i>all_ids</i> on thinking-on and <i>both_finished</i> on thinking-off (with 0 unfinished scoring slots in both modes, both pairing rules share the identical 3,127 scoring case_ids per mode).</li>
           </ul>
         </section>
         <section><h2>Token saving (Summary vs Thresholds)</h2>
           <ul>
-            <li>Cohort estimand: <code>Save = 1 − ΣT_A / ΣT_B</code> using billed <code>total_tokens</code> on <b>both_finished</b> paired case_ids (with 0 unfinished scoring slots across all 14 sets, token-save and accuracy share identical paired <i>n</i> on every set).</li>
+            <li>Cohort estimand: <code>Save = 1 − ΣT_A / ΣT_B</code> using succeeded-run <code>total_tokens</code> on <b>both_finished</b> paired case_ids.</li>
             <li><b>Summary view (default — Save | Tok/case | @ p=0.05 | p (&gt;0%)):</b> reports cohort point saving %, mean tokens saved per paired case <code>(ΣT_B − ΣT_A) / n</code>, one-sided 95% lower case-bootstrap bound (<code>@ p=0.05</code>, 5th percentile), and one-sided paired within-case sign-flip permutation p-value for <code>H1: Save &gt; 0%</code> (exact 2<sup>n</sup> flips for n ≤ 16; Monte Carlo B = ${esc(packet.b_perm)} for n &gt; 16).</li>
-            <li><b>Thresholds view (10% | 15% | 20% | @ p=0.05):</b> one-sided paired case-level bootstrap p-values <code>(1 + count(boot ≤ τ)) / (B + 1)</code> for fixed cutoffs τ ∈ {10%, 15%, 20%}, plus <code>@ p=0.05</code>.</li>
-            <li><b>Why Summary is default (long-context dilution):</b> on <code>multi_turn_long_context</code>, S compresses Turn-0 Step-0 tool schemas identically to <code>multi_turn_base</code> and saves <b>+21.9k tok/case (+13.3%, p = 0.0003)</b> in thinking-on and <b>+10.0k tok/case (+9.4%, p &lt; 0.0001)</b> in thinking-off, yet large post-Step-0 tool-return payloads inflate control tokens by 2.61× (on) and 2.19× (off) and widen bootstrap SD by ~2.8×, pushing fixed 10%/15%/20% threshold p-values above 0.05. Showing <code>Save</code>, <code>Tok/case</code>, <code>@ p=0.05</code>, and <code>p (&gt;0%)</code> together prevents misreading denominator dilution as absence of token savings.</li>
-            <li>Resampling parameters: B = ${esc(packet.b_boot)}, deterministic seed = ${esc(packet.seed)}.</li>
+            <li><b>Thresholds view (10% | 15% | 20% | @ p=0.05) &amp; Long-context dilution:</b> on <code>multi_turn_long_context</code>, S compresses Turn-0 Step-0 tool schemas identically to <code>multi_turn_base</code> and saves <b>+21.9k tok/case (+13.3%, p = 0.0003)</b> in thinking-on and <b>+10.1k tok/case (+9.6%, p &lt; 0.0001)</b> in thinking-off (<b>1.54×</b> and <b>0.90×</b> matched <code>multi_turn_base</code> absolute savings), yet large post-Step-0 tool-return payloads inflate control totals by 2.61× (on) and 2.19× (off). Therefore, <b>Thresholds</b> defaults to <b>Pre-payload</b> (<code>bills × Step-0 prompt_tokens</code> from exact provider bills, avoiding payload-inflated denominators without inventing component tokens), with a 1-click toggle to inspect unadjusted <b>Total tokens</b>. (Note: provider bills do not separate step ≥ 1 tool-schema vs tool-return component tokens.)</li>
+            <li><b>Interpretation notes:</b> on <code>memory_rec_sum</code>, all 155 finished cases are retained under same-ground pairing (total tokens reflect upstream recursive-summary state carryover and multi-step loop tails alongside schema edits). Resampling uses collision-free length-prefixed SHA-256 PRNG streams (B = ${esc(packet.b_boot)}, seed = ${esc(packet.seed)}).</li>
           </ul>
         </section>
         <section><h2>Independence (memory_kv, memory_vector)</h2>
           <ul>
             <li>Tokens: H0 <code>log T_SX + log T_U − log T_S − log T_X = 0</code> (multiplicative on cohort totals).</li>
             <li>Accuracy: H0 <code>log correct_SX + log correct_U − log correct_S − log correct_X = 0</code> (multiplicative on correct counts).</li>
-            <li>Two-sided paired 4-arm case-level bootstrap (B = ${esc(packet.b_boot)}, seed = ${esc(packet.seed)}); decision gate p = 0.05.</li>
+            <li>Two-sided paired 4-arm case-level bootstrap (B = ${esc(packet.b_boot)}, SHA-256 seed = ${esc(packet.seed)}); decision gate p = 0.05 (borderline Monte Carlo cells near 0.05 should be interpreted with MC standard error ~0.0022 in mind).</li>
           </ul>
         </section>
         <section><h2>Arms</h2>
@@ -1336,6 +1517,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     if (act === "mode") state.mode = btn.dataset.value;
     else if (act === "pair") state.pairingMode = btn.dataset.value;
     else if (act === "tokview") state.tokenView = btn.dataset.value;
+    else if (act === "thrbasis") state.thrBasis = btn.dataset.value;
     else if (act === "expX") state.expandX = !state.expandX;
     else if (act === "expSX") state.expandSX = !state.expandSX;
     render();
@@ -1356,18 +1538,20 @@ def main() -> None:
         raise SystemExit(
             f"Raw CSV SHA-256 mismatch!\n  expected: {EXPECTED_RAW_SHA256}\n  actual:   {actual_sha}"
         )
+    if not STEP0_CSV.is_file():
+        raise SystemExit(f"Missing required Step-0 pre-payload CSV: {STEP0_CSV}")
 
     df = pd.read_csv(RAW_CSV)
-    packet = build_packet(df)
+    df_s0 = pd.read_csv(STEP0_CSV)
+    packet = build_packet(df, df_s0)
     packet_json = json.dumps(packet, ensure_ascii=False, separators=(",", ":"))
-    # Prevent accidental </script> termination inside JSON
     packet_json = packet_json.replace("</", "<\\/")
 
     html = HTML_TEMPLATE.replace("__PACKET_JSON__", packet_json)
     OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
     OUT_HTML.write_text(html, encoding="utf-8")
     out_sha = sha256_file(OUT_HTML)
-    print(f"Wrote {OUT_HTML} ({OUT_HTML.stat().st_size:,} bytes)")
+    print(f"Wrote {OUT_HTML} ({OUT_HTML.stat().st_size:,} bytes, unique_prng_seeds={len(_USED_SEEDS)})")
     print(f"SHA-256: {out_sha}")
 
 
