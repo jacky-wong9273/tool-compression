@@ -1,0 +1,346 @@
+{
+  "official_settlement": false,
+  "audit_date": "2026-12-12",
+  "worktree_branch": "agy/carbon-process-audit-2026-12-12",
+  "verdict": "CONDITIONAL",
+  "protected_artifacts_sha256": {
+    "before": {
+      "per_case_accuracy_tokens.csv": "ab43ea208a0a78289936715a759e57ccde0b20971446c3344f2992ac186def2b",
+      "dashboard.html": "6cd4b9fb6da8f4dd2e293ea3515838c6098a1e87283c2bf6fdb9fa47f659ac67"
+    },
+    "after": {
+      "per_case_accuracy_tokens.csv": "ab43ea208a0a78289936715a759e57ccde0b20971446c3344f2992ac186def2b",
+      "dashboard.html": "6cd4b9fb6da8f4dd2e293ea3515838c6098a1e87283c2bf6fdb9fa47f659ac67"
+    },
+    "unchanged": true
+  },
+  "workspace_disk": {
+    "mount": "/workspace",
+    "total_bytes": 134145380352,
+    "used_bytes": 104797061120,
+    "avail_bytes": 22459596800,
+    "posix_df_use_pct": "83%",
+    "audit_start_df_use_pct": "87%",
+    "above_80pct_threshold": true,
+    "study_data_deleted": false
+  },
+  "catalog_check": {
+    "scoring_sets_count": 14,
+    "catalog_order_exact": true,
+    "scoring_cases_per_mode": 3127,
+    "prereq_cases_per_mode": 111,
+    "csv_rows_total": 6254,
+    "scoring_slots_total": 25016,
+    "unfinished_scoring_slots": 0,
+    "prereq_rows_in_csv": 0,
+    "token_addition_errors_in_csv": 0,
+    "official_settlement_false_on_all_rows": true,
+    "retry39_changed_csv_rows_count": 31
+  },
+  "scoring_and_ledger_integrity": {
+    "accuracy_mismatches_vs_bfcl_score_json": 0,
+    "scoring_slots_matching_bfcl_result_seq_exact": 25013,
+    "scoring_slots_contaminated_by_aborted_sessions": 3,
+    "contaminated_scoring_slots": [
+      {
+        "csv_line": 5569,
+        "thinking_mode": "off",
+        "category": "multi_turn_miss_param",
+        "case_id": "multi_turn_miss_param_178",
+        "arm": "SX",
+        "delivered_csv": {
+          "prompt_tokens": 140649,
+          "output_tokens": 3418,
+          "total_tokens": 144067,
+          "bills": 30
+        },
+        "succeeded_scored_result": {
+          "prompt_tokens": 69963,
+          "output_tokens": 1643,
+          "total_tokens": 71606,
+          "bills": 15
+        },
+        "excess_failed_tokens": 72461,
+        "excess_failed_bills": 15,
+        "correct": 0,
+        "official_settlement": false
+      },
+      {
+        "csv_line": 5658,
+        "thinking_mode": "off",
+        "category": "multi_turn_long_context",
+        "case_id": "multi_turn_long_context_67",
+        "arm": "SX",
+        "delivered_csv": {
+          "prompt_tokens": 108805,
+          "output_tokens": 1212,
+          "total_tokens": 110017,
+          "bills": 15
+        },
+        "succeeded_scored_result": {
+          "prompt_tokens": 103278,
+          "output_tokens": 1050,
+          "total_tokens": 104328,
+          "bills": 13
+        },
+        "excess_failed_tokens": 5689,
+        "excess_failed_bills": 2,
+        "correct": 1,
+        "official_settlement": false
+      },
+      {
+        "csv_line": 5660,
+        "thinking_mode": "off",
+        "category": "multi_turn_long_context",
+        "case_id": "multi_turn_long_context_69",
+        "arm": "S",
+        "delivered_csv": {
+          "prompt_tokens": 105090,
+          "output_tokens": 1144,
+          "total_tokens": 106234,
+          "bills": 16
+        },
+        "succeeded_scored_result": {
+          "prompt_tokens": 76300,
+          "output_tokens": 796,
+          "total_tokens": 77096,
+          "bills": 11
+        },
+        "excess_failed_tokens": 29138,
+        "excess_failed_bills": 5,
+        "correct": 1,
+        "official_settlement": false
+      }
+    ],
+    "multi_session_groups_all_ledgers": [
+      {
+        "thinking_mode": "off",
+        "category": "multi_turn_long_context",
+        "case_id": "multi_turn_long_context_69",
+        "arm": "S",
+        "is_prerequisite": false,
+        "csv_line": 5660,
+        "session_groups_count": 2,
+        "succeeded_source_session": {
+          "source": "off_base",
+          "session": 9
+        },
+        "succeeded_prompt_tokens": 76300,
+        "succeeded_output_tokens": 796,
+        "succeeded_total_tokens": 77096,
+        "succeeded_bills": 11,
+        "delivered_csv_prompt_tokens": 105090,
+        "delivered_csv_output_tokens": 1144,
+        "delivered_csv_total_tokens": 106234,
+        "delivered_csv_bills": 16,
+        "excess_failed_tokens_in_delivered_csv": 29138,
+        "excess_failed_bills_in_delivered_csv": 5,
+        "contaminated_in_delivered_csv": true,
+        "local_bfcl_result_verified": true,
+        "local_bfcl_result_path": "/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/result/deepseek-flash-thinking-off-S/multi_turn/BFCL_v4_multi_turn_long_context_result.json",
+        "accuracy_correct_label": 1,
+        "accuracy_matches_bfcl_score": true,
+        "official_settlement": false
+      },
+      {
+        "thinking_mode": "off",
+        "category": "multi_turn_long_context",
+        "case_id": "multi_turn_long_context_67",
+        "arm": "SX",
+        "is_prerequisite": false,
+        "csv_line": 5658,
+        "session_groups_count": 2,
+        "succeeded_source_session": {
+          "source": "off_base",
+          "session": 8
+        },
+        "succeeded_prompt_tokens": 103278,
+        "succeeded_output_tokens": 1050,
+        "succeeded_total_tokens": 104328,
+        "succeeded_bills": 13,
+        "delivered_csv_prompt_tokens": 108805,
+        "delivered_csv_output_tokens": 1212,
+        "delivered_csv_total_tokens": 110017,
+        "delivered_csv_bills": 15,
+        "excess_failed_tokens_in_delivered_csv": 5689,
+        "excess_failed_bills_in_delivered_csv": 2,
+        "contaminated_in_delivered_csv": true,
+        "local_bfcl_result_verified": true,
+        "local_bfcl_result_path": "/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/result/deepseek-flash-thinking-off-SX/multi_turn/BFCL_v4_multi_turn_long_context_result.json",
+        "accuracy_correct_label": 1,
+        "accuracy_matches_bfcl_score": true,
+        "official_settlement": false
+      },
+      {
+        "thinking_mode": "off",
+        "category": "multi_turn_miss_func",
+        "case_id": "multi_turn_miss_func_178",
+        "arm": "SX",
+        "is_prerequisite": false,
+        "csv_line": 5369,
+        "session_groups_count": 2,
+        "succeeded_source_session": {
+          "source": "retry39",
+          "session": 1
+        },
+        "succeeded_prompt_tokens": 66195,
+        "succeeded_output_tokens": 2705,
+        "succeeded_total_tokens": 68900,
+        "succeeded_bills": 13,
+        "delivered_csv_prompt_tokens": 66195,
+        "delivered_csv_output_tokens": 2705,
+        "delivered_csv_total_tokens": 68900,
+        "delivered_csv_bills": 13,
+        "excess_failed_tokens_in_delivered_csv": 0,
+        "excess_failed_bills_in_delivered_csv": 0,
+        "contaminated_in_delivered_csv": false,
+        "local_bfcl_result_verified": true,
+        "local_bfcl_result_path": "/workspace/worktrees/personal/tool-compression/carbon-process-audit-2026-12-12/studies/consolidated-2026-12-11/retry-score-2026-12-11/eval-out/result/deepseek-flash-thinking-off-SX/multi_turn/BFCL_v4_multi_turn_miss_func_result.json",
+        "accuracy_correct_label": 0,
+        "accuracy_matches_bfcl_score": true,
+        "official_settlement": false
+      },
+      {
+        "thinking_mode": "off",
+        "category": "multi_turn_miss_param",
+        "case_id": "multi_turn_miss_param_178",
+        "arm": "SX",
+        "is_prerequisite": false,
+        "csv_line": 5569,
+        "session_groups_count": 2,
+        "succeeded_source_session": {
+          "source": "off_base",
+          "session": 7
+        },
+        "succeeded_prompt_tokens": 69963,
+        "succeeded_output_tokens": 1643,
+        "succeeded_total_tokens": 71606,
+        "succeeded_bills": 15,
+        "delivered_csv_prompt_tokens": 140649,
+        "delivered_csv_output_tokens": 3418,
+        "delivered_csv_total_tokens": 144067,
+        "delivered_csv_bills": 30,
+        "excess_failed_tokens_in_delivered_csv": 72461,
+        "excess_failed_bills_in_delivered_csv": 15,
+        "contaminated_in_delivered_csv": true,
+        "local_bfcl_result_verified": true,
+        "local_bfcl_result_path": "/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/result/deepseek-flash-thinking-off-SX/multi_turn/BFCL_v4_multi_turn_miss_param_result.json",
+        "accuracy_correct_label": 0,
+        "accuracy_matches_bfcl_score": true,
+        "official_settlement": false
+      },
+      {
+        "thinking_mode": "off",
+        "category": "memory_rec_sum",
+        "case_id": "memory_rec_sum_prereq_2-customer-2",
+        "arm": "U",
+        "is_prerequisite": true,
+        "csv_line": null,
+        "session_groups_count": 3,
+        "succeeded_source_session": {
+          "source": "retry39",
+          "session": 2
+        },
+        "succeeded_prompt_tokens": 87111,
+        "succeeded_output_tokens": 7044,
+        "succeeded_total_tokens": 94155,
+        "succeeded_bills": 12,
+        "delivered_csv_prompt_tokens": null,
+        "delivered_csv_output_tokens": null,
+        "delivered_csv_total_tokens": null,
+        "delivered_csv_bills": null,
+        "excess_failed_tokens_in_delivered_csv": null,
+        "excess_failed_bills_in_delivered_csv": null,
+        "contaminated_in_delivered_csv": false,
+        "local_bfcl_result_verified": false,
+        "local_bfcl_result_path": null,
+        "accuracy_correct_label": null,
+        "accuracy_matches_bfcl_score": null,
+        "official_settlement": false
+      },
+      {
+        "thinking_mode": "on",
+        "category": "memory_kv",
+        "case_id": "memory_kv_prereq_22-student-0",
+        "arm": "X",
+        "is_prerequisite": true,
+        "csv_line": null,
+        "session_groups_count": 3,
+        "succeeded_source_session": {
+          "source": "on_base",
+          "session": 3
+        },
+        "succeeded_prompt_tokens": 173041,
+        "succeeded_output_tokens": 8954,
+        "succeeded_total_tokens": 181995,
+        "succeeded_bills": 23,
+        "delivered_csv_prompt_tokens": null,
+        "delivered_csv_output_tokens": null,
+        "delivered_csv_total_tokens": null,
+        "delivered_csv_bills": null,
+        "excess_failed_tokens_in_delivered_csv": null,
+        "excess_failed_bills_in_delivered_csv": null,
+        "contaminated_in_delivered_csv": false,
+        "local_bfcl_result_verified": true,
+        "local_bfcl_result_path": "/home/box/cos/unofficial-full-set-thinking-on-2026-12-04-0830/thinking-on/result/deepseek-flash-thinking-on-X/agentic/memory/kv/BFCL_v4_memory_kv_prereq_result.json",
+        "accuracy_correct_label": null,
+        "accuracy_matches_bfcl_score": null,
+        "official_settlement": false
+      }
+    ],
+    "prereq_2_customer_2_t0s0_request_invariance": {
+      "off_base_session_10": {
+        "body_sha256": "74a6bcbe25439cc88331c125a5c59d494d37399e9d3673aaf7d9260a7e3a2376",
+        "request_bytes": 10648,
+        "tools_sha256": "2b098caf67f46ad47f011117b02cac9d9ffa579dcdc11bebbf28973c6b9b7c86"
+      },
+      "retry39_session_1": {
+        "body_sha256": "74a6bcbe25439cc88331c125a5c59d494d37399e9d3673aaf7d9260a7e3a2376",
+        "request_bytes": 10648,
+        "tools_sha256": "2b098caf67f46ad47f011117b02cac9d9ffa579dcdc11bebbf28973c6b9b7c86"
+      },
+      "retry39_session_2": {
+        "body_sha256": "74a6bcbe25439cc88331c125a5c59d494d37399e9d3673aaf7d9260a7e3a2376",
+        "request_bytes": 10648,
+        "tools_sha256": "2b098caf67f46ad47f011117b02cac9d9ffa579dcdc11bebbf28973c6b9b7c86"
+      }
+    },
+    "ledger_stats": {
+      "off_base": {
+        "path": "/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/bills.jsonl",
+        "bills_count": 56548,
+        "failed_http_attempts_in_attempts_jsonl": 199,
+        "failed_http_attempts_in_bills_jsonl": 0,
+        "non_completed_bills": 0,
+        "bad_cache_split_rows": 0,
+        "bad_reasoning_bound_rows": 0
+      },
+      "on_base": {
+        "path": "/home/box/cos/unofficial-full-set-thinking-on-2026-12-04-0830/thinking-on/bills.jsonl",
+        "bills_count": 65054,
+        "failed_http_attempts_in_attempts_jsonl": 5,
+        "failed_http_attempts_in_bills_jsonl": 0,
+        "non_completed_bills": 0,
+        "bad_cache_split_rows": 0,
+        "bad_reasoning_bound_rows": 0
+      },
+      "retry39": {
+        "path": "/workspace/worktrees/personal/tool-compression/carbon-process-audit-2026-12-12/studies/consolidated-2026-12-11/retry-score-2026-12-11/inputs/retry39-live/bills.jsonl",
+        "bills_count": 207,
+        "failed_http_attempts_in_attempts_jsonl": 0,
+        "failed_http_attempts_in_bills_jsonl": 0,
+        "non_completed_bills": 0,
+        "bad_cache_split_rows": 0,
+        "bad_reasoning_bound_rows": 0
+      }
+    }
+  },
+  "same_ground_and_prng": {
+    "packet_records_checked": 596,
+    "same_ground_violations": 0,
+    "active_prng_streams": 172,
+    "unique_32bit_seeds": 96,
+    "perm_vs_boot_seed_collisions": 76,
+    "indep_stream_collisions": 0
+  }
+}
