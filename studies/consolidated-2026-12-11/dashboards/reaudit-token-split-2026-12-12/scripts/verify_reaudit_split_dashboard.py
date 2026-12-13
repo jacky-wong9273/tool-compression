@@ -62,7 +62,7 @@ REPORTING_HTML = STUDY_DIR.parent.parent / "reporting" / "dashboard.html"
 EXPECTED_RAW_SHA = "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f"
 EXPECTED_STEP0_SHA = "0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6"
 EXPECTED_COMP_SHA = "ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db"
-EXPECTED_SPLIT_DASH_SHA = "709a695e42941038601beec9c9569a4df1bd04a479b2a55fa57384dcd897be8d"
+EXPECTED_SPLIT_DASH_SHA = "e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2"
 EXPECTED_RECR_SHA = "36a29b82bd0a9e47198e6e23321fad32d9d196bb8dfe5a4c279d82678ca85afd"
 EXPECTED_PREV_AUD_SHA = "2690833d1b998ca6aca96224ebbfca510fa90b059be6658f9aa52e7f0161af99"
 EXPECTED_STYLE_SHA = "aa1582a8b8355460e9821c6341c9bf27e407ed01ba561c30293a59ce91178d29"
@@ -616,13 +616,8 @@ const fs = require("fs");
       if (!el) throw new Error("Missing selector: " + sel);
       el.click();
     }
-    function setTog(act, wantOn) {
-      const b = document.querySelector(`[data-act="${act}"]`);
-      if (!b) throw new Error("Missing toggle: " + act);
-      if (b.classList.contains("on") !== wantOn) b.click();
-    }
     function dumpTable() {
-      const ths = Array.from(document.querySelectorAll("table.mx thead tr:last-child th"));
+      const ths = Array.from(document.querySelectorAll("table.mx thead tr:last-child th, table.mx thead th[rowspan]"));
       const subThs = Array.from(document.querySelectorAll("table.mx thead tr.sub th")).map((t) => t.innerText.trim());
       const firstRow = document.querySelector("table.mx tbody tr");
       const lastThBottom = ths.length ? Math.max(...ths.map((t) => t.getBoundingClientRect().bottom)) : 0;
@@ -644,10 +639,6 @@ const fs = require("fs");
 
     const initialDefaults = {
       activeView: document.querySelector(".rail .nav.on")?.getAttribute("data-view"),
-      rawTokOn: document.querySelector('[data-act="togRawTok"]')?.classList.contains("on"),
-      compOn: document.querySelector('[data-act="togComp"]')?.classList.contains("on"),
-      expXOn: document.querySelector('[data-act="expX"]')?.classList.contains("on"),
-      expSXOn: document.querySelector('[data-act="expSX"]')?.classList.contains("on"),
     };
 
     const navLabels = Array.from(document.querySelectorAll(".rail .nav")).map((b) => ({
@@ -660,59 +651,41 @@ const fs = require("fs");
     clickSel('.rail [data-view="methods"]');
     const methodsText = document.getElementById("main").innerText;
 
-    const tokConfigs = [
-      ["summary", "pre_payload"],
-      ["thresholds", "pre_payload"],
-      ["thresholds", "total_tokens"],
-    ];
-    // Sweep key column-toggle configs: (rawTok, compTests) in [(1,1), (1,0), (0,1), (0,0)]
-    // and (expX, expSX) in [(0,0), (1,0), (0,1), (1,1)]
-    const results = {};
+    const tokens = {};
+    const accuracy = {};
     const indep = {};
-    const svx = {};
 
+    clickSel('.rail [data-view="tokens"]');
+    for (const m of ["on", "off", "side"]) {
+      clickSel(`[data-act="mode"][data-value="${m}"]`);
+      tokens[m] = dumpTable();
+    }
+
+    clickSel('.rail [data-view="accuracy"]');
     for (const m of ["on", "off", "side"]) {
       for (const p of ["auto", "all_ids", "both_finished"]) {
-        clickSel('.rail [data-view="indep"]');
         clickSel(`[data-act="mode"][data-value="${m}"]`);
         clickSel(`[data-act="pair"][data-value="${p}"]`);
-        for (const ct of [true, false]) {
-          setTog("togComp", ct);
-          indep[`${m}|${p}|${ct ? 1 : 0}`] = dumpTable();
-        }
-
-        for (const [tv, tb] of tokConfigs) {
-          clickSel('.rail [data-view="svx"]');
-          clickSel(`[data-act="mode"][data-value="${m}"]`);
-          clickSel(`[data-act="pair"][data-value="${p}"]`);
-          clickSel(`[data-act="tokview"][data-value="${tv}"]`);
-          if (tv === "thresholds") clickSel(`[data-act="thrbasis"][data-value="${tb}"]`);
-          for (const [rt, ct] of [[true, true], [false, false]]) {
-            setTog("togRawTok", rt);
-            setTog("togComp", ct);
-            svx[`${m}|${p}|${tv}|${tb}|${rt ? 1 : 0}|${ct ? 1 : 0}`] = dumpTable();
-          }
-
-          clickSel('.rail [data-view="results"]');
-          clickSel(`[data-act="mode"][data-value="${m}"]`);
-          clickSel(`[data-act="pair"][data-value="${p}"]`);
-          clickSel(`[data-act="tokview"][data-value="${tv}"]`);
-          if (tv === "thresholds") clickSel(`[data-act="thrbasis"][data-value="${tb}"]`);
-          for (const [rt, ct] of [[true, true], [true, false], [false, true], [false, false]]) {
-            setTog("togRawTok", rt);
-            setTog("togComp", ct);
-            const xCombos = (rt && ct) ? [[false, false], [true, false], [false, true], [true, true]] : [[false, false], [true, true]];
-            for (const [ex, esx] of xCombos) {
-              setTog("expX", ex);
-              setTog("expSX", esx);
-              results[`${m}|${p}|${tv}|${tb}|${rt ? 1 : 0}|${ct ? 1 : 0}|${ex ? 1 : 0}|${esx ? 1 : 0}`] = dumpTable();
-            }
-          }
-        }
+        accuracy[`${m}|${p}`] = dumpTable();
       }
     }
 
-    return { initialDefaults, navLabels, overviewText, methodsText, results, indep, svx };
+    clickSel('.rail [data-view="indep"]');
+    clickSel(`[data-act="indepMetric"][data-value="tokens"]`);
+    for (const m of ["on", "off", "side"]) {
+      clickSel(`[data-act="mode"][data-value="${m}"]`);
+      indep[`tokens|${m}`] = dumpTable();
+    }
+    clickSel(`[data-act="indepMetric"][data-value="accuracy"]`);
+    for (const m of ["on", "off", "side"]) {
+      for (const p of ["auto", "all_ids", "both_finished"]) {
+        clickSel(`[data-act="mode"][data-value="${m}"]`);
+        clickSel(`[data-act="pair"][data-value="${p}"]`);
+        indep[`accuracy|${m}|${p}`] = dumpTable();
+      }
+    }
+
+    return { initialDefaults, navLabels, overviewText, methodsText, tokens, accuracy, indep };
   });
 
   payload.errors = errors;
@@ -733,16 +706,10 @@ def run_dom_dump(html_path: Path) -> dict:
 
 def verify_dom(dump: dict, gt: dict) -> dict:
     assert dump["errors"] == [], f"Browser errors: {dump['errors']}"
-    assert dump["initialDefaults"] == {
-        "activeView": "results",
-        "rawTokOn": True,
-        "compOn": True,
-        "expXOn": False,
-        "expSXOn": False,
-    }, f"Unexpected initial defaults: {dump['initialDefaults']}"
+    assert dump["initialDefaults"] == {"activeView": "tokens"}, f"Unexpected initial defaults: {dump['initialDefaults']}"
 
     nav_views = [n["view"] for n in dump["navLabels"]]
-    assert nav_views == ["overview", "results", "indep", "svx", "methods"]
+    assert nav_views == ["overview", "tokens", "accuracy", "indep", "methods"]
 
     visible_blob = dump["overviewText"] + "\n" + dump["methodsText"]
     for forbidden in ["NOT OEP", "NOT READY", "OFFICIAL RESULTS", "Personal study", "not a product", "15% reduction"]:
@@ -757,96 +724,87 @@ def verify_dom(dump: dict, gt: dict) -> dict:
     raw_additivity_checks = 0
     overlaps = 0
 
-    def check_tok_block(row: list[dict], col: int, tg: dict, thr_map: dict, key_prefix: tuple, tv: str, is_pre: bool) -> int:
-        nonlocal num_cells
-        if tv == "summary":
-            exp = [
-                (fmt_signed_pct(tg["save_pct"]), None),
-                (fmt_signed_tok(tg["tok_case"]), None),
-                (fmt_signed_pct(tg["lo_pct"]), None),
-                (fmt_p(tg["p_perm"]), tg["p_perm"] < 0.05),
-            ]
-        else:
-            exp_lo = tg["pre_lo_pct"] if is_pre else tg["lo_pct"]
-            exp = [
-                (fmt_p(thr_map[(*key_prefix, 0.1)]["p"]), thr_map[(*key_prefix, 0.1)]["p"] < 0.05),
-                (fmt_p(thr_map[(*key_prefix, 0.15)]["p"]), thr_map[(*key_prefix, 0.15)]["p"] < 0.05),
-                (fmt_p(thr_map[(*key_prefix, 0.2)]["p"]), thr_map[(*key_prefix, 0.2)]["p"] < 0.05),
-                (fmt_signed_pct(exp_lo), None),
-            ]
-        for val, sig in exp:
-            if row[col]["text"] != val or (sig is not None and (("sig" in row[col]["cls"]) != sig)):
-                mismatches.append(("tok_block", key_prefix, tv, col, row[col], val))
-            num_cells += 1
-            col += 1
-        return col
+    disp_raw_keys = ("input", "reasoning", "sole_output", "consolidated_output")
+    eds_all = ("S", "X", "SX")
 
-    def check_comp_block(row: list[dict], col: int, m: str, sc: str, pair: str, ckey: str, tv: str) -> int:
-        nonlocal num_cells, na_cells
-        cg = gt["comp_tok"][(m, sc, pair, ckey)]
-        if not cg["defined"]:
-            for _ in range(4):
-                if "na" not in row[col]["cls"]:
-                    mismatches.append(("comp_zero_ctrl_na", m, sc, pair, ckey, row[col]))
-                na_cells += 1
-                col += 1
-            return col
-        if tv == "summary":
-            exp = [
-                (fmt_signed_pct(cg["save_pct"]), None),
-                (fmt_signed_tok(cg["tok_case"]), None),
-                (fmt_signed_pct(cg["lo_pct"]), None),
-                (fmt_p(cg["p_perm"]), cg["p_perm"] < 0.05),
-            ]
-        else:
-            exp = [
-                (fmt_p(gt["comp_thr"][(m, sc, pair, ckey, 0.1)]["p"]), gt["comp_thr"][(m, sc, pair, ckey, 0.1)]["p"] < 0.05),
-                (fmt_p(gt["comp_thr"][(m, sc, pair, ckey, 0.15)]["p"]), gt["comp_thr"][(m, sc, pair, ckey, 0.15)]["p"] < 0.05),
-                (fmt_p(gt["comp_thr"][(m, sc, pair, ckey, 0.2)]["p"]), gt["comp_thr"][(m, sc, pair, ckey, 0.2)]["p"] < 0.05),
-                (fmt_signed_pct(cg["lo_pct"]), None),
-            ]
-        for val, sig in exp:
-            if row[col]["text"] != val or (sig is not None and (("sig" in row[col]["cls"]) != sig)):
-                mismatches.append(("comp_block", m, sc, pair, ckey, tv, row[col], val))
-            num_cells += 1
-            col += 1
-        return col
+    for m_sel, tbl in dump["tokens"].items():
+        if tbl["headerOverlap"]:
+            overlaps += 1
+        modes = ["on", "off"] if m_sel == "side" else [m_sel]
+        for r_idx, sc in enumerate(CATS):
+            row = tbl["rows"][r_idx]
+            assert row[0]["text"] == sc
+            col = 1
+            x_ok = sc in XFULL
+            for m in modes:
+                rtg = gt["raw_tok"][(m, sc, "both_finished")]
+                for arm in ARMS:
+                    if arm in ("X", "SX") and not x_ok:
+                        for _ in range(4):
+                            if "na" not in row[col]["cls"]:
+                                mismatches.append(("raw_tok_na", m_sel, sc, arm, row[col]))
+                            na_cells += 1
+                            col += 1
+                    else:
+                        parsed = {}
+                        for k in disp_raw_keys:
+                            exp_txt = fmt_int(rtg[f"{k}_{arm}"])
+                            if row[col]["text"] != exp_txt:
+                                mismatches.append(("raw_tok_val", m_sel, sc, arm, k, row[col]["text"], exp_txt))
+                            parsed[k] = int(row[col]["text"].replace(",", ""))
+                            num_cells += 1
+                            col += 1
+                        if parsed["consolidated_output"] != parsed["sole_output"] + parsed["reasoning"]:
+                            mismatches.append(("dom_cons_ne_sole_plus_reas", arm, parsed))
+                        raw_additivity_checks += 1
+                for e in eds_all:
+                    pair = f"{e} vs U"
+                    for tgt in ("total", "input", "reasoning", "sole_output", "consolidated_output"):
+                        if e in ("X", "SX") and not x_ok:
+                            for _ in range(5):
+                                if "na" not in row[col]["cls"]:
+                                    mismatches.append(("tok_test_x_na", m_sel, sc, pair, tgt))
+                                na_cells += 1
+                                col += 1
+                            continue
+                        if tgt == "total":
+                            tg = gt["tok"][(m, sc, pair)]
+                            exp = [
+                                (fmt_p(tg["p_perm"]), tg["p_perm"] < 0.05),
+                                (fmt_p(gt["thr"][(m, sc, pair, 0.1)]["p"]), gt["thr"][(m, sc, pair, 0.1)]["p"] < 0.05),
+                                (fmt_p(gt["thr"][(m, sc, pair, 0.15)]["p"]), gt["thr"][(m, sc, pair, 0.15)]["p"] < 0.05),
+                                (fmt_p(gt["thr"][(m, sc, pair, 0.2)]["p"]), gt["thr"][(m, sc, pair, 0.2)]["p"] < 0.05),
+                                (fmt_signed_pct(tg["lo_pct"]), False),
+                            ]
+                        else:
+                            cg = gt["comp_tok"][(m, sc, pair, tgt)]
+                            if not cg["defined"]:
+                                for _ in range(5):
+                                    if "na" not in row[col]["cls"]:
+                                        mismatches.append(("comp_zero_ctrl_na", m, sc, pair, tgt, row[col]))
+                                    na_cells += 1
+                                    col += 1
+                                continue
+                            exp = [
+                                (fmt_p(cg["p_perm"]), cg["p_perm"] < 0.05),
+                                (fmt_p(gt["comp_thr"][(m, sc, pair, tgt, 0.1)]["p"]), gt["comp_thr"][(m, sc, pair, tgt, 0.1)]["p"] < 0.05),
+                                (fmt_p(gt["comp_thr"][(m, sc, pair, tgt, 0.15)]["p"]), gt["comp_thr"][(m, sc, pair, tgt, 0.15)]["p"] < 0.05),
+                                (fmt_p(gt["comp_thr"][(m, sc, pair, tgt, 0.2)]["p"]), gt["comp_thr"][(m, sc, pair, tgt, 0.2)]["p"] < 0.05),
+                                (fmt_signed_pct(cg["lo_pct"]), False),
+                            ]
+                        for val, sig in exp:
+                            if row[col]["text"] != val or (("sig" in row[col]["cls"]) != sig):
+                                mismatches.append(("tok_test_val", m_sel, sc, pair, tgt, row[col], val))
+                            num_cells += 1
+                            col += 1
+            assert col == len(row)
 
-    def check_raw_tok_arm(row: list[dict], col: int, rtg: dict, arm: str, x_ok: bool) -> int:
-        nonlocal num_cells, na_cells, raw_additivity_checks
-        if arm in ("X", "SX") and not x_ok:
-            for _ in range(5):
-                if "na" not in row[col]["cls"]:
-                    mismatches.append(("raw_tok_na", arm, row[col]))
-                na_cells += 1
-                col += 1
-            return col
-        parsed = {}
-        for k in RAW_TOK_KEYS:
-            exp_txt = fmt_int(rtg[f"{k}_{arm}"])
-            if row[col]["text"] != exp_txt:
-                mismatches.append(("raw_tok_val", arm, k, row[col]["text"], exp_txt))
-            parsed[k] = int(row[col]["text"].replace(",", ""))
-            num_cells += 1
-            col += 1
-        if parsed["consolidated_output"] != parsed["sole_output"] + parsed["reasoning"]:
-            mismatches.append(("dom_cons_ne_sole_plus_reas", arm, parsed))
-        if parsed["total"] != parsed["input"] + parsed["consolidated_output"]:
-            mismatches.append(("dom_tot_ne_in_plus_cons", arm, parsed))
-        raw_additivity_checks += 1
-        return col
-
-    for key, tbl in dump["results"].items():
+    for key, tbl in dump["accuracy"].items():
         if tbl["headerOverlap"]:
             overlaps += 1
         assert any("Comparison vs control" in h for h in tbl["subThs"])
-        m_sel, p_sel, tv, tb, rt, ct, ex, esx = key.split("|")
+        m_sel, p_sel = key.split("|")
         modes = ["on", "off"] if m_sel == "side" else [m_sel]
-        eds = ["S"] + (["X"] if ex == "1" else []) + (["SX"] if esx == "1" else [])
-        raw_arms = ["U", *eds]
-        is_pre = tb == "pre_payload"
-        thr_table = gt["pre_thr"] if is_pre else gt["thr"]
-
         for r_idx, sc in enumerate(CATS):
             row = tbl["rows"][r_idx]
             assert row[0]["text"] == sc
@@ -855,99 +813,60 @@ def verify_dom(dump: dict, gt: dict) -> dict:
             for m in modes:
                 rule = ("all_ids" if m == "on" else "both_finished") if p_sel == "auto" else p_sel
                 rg = gt["raw"][(m, sc, rule)]
-                rtg = gt["raw_tok"][(m, sc, rule)]
-
                 if row[col]["text"] != str(rg["n_U"]):
-                    mismatches.append(("res_n", key, sc, row[col]["text"], str(rg["n_U"])))
+                    mismatches.append(("acc_n", key, sc, row[col]["text"], str(rg["n_U"])))
                 num_cells += 1
                 col += 1
-
-                if row[col]["text"] != fmt_pct(rg["acc_U"]):
-                    mismatches.append(("res_U", key, sc, row[col]["text"], fmt_pct(rg["acc_U"])))
-                num_cells += 1
-                col += 1
-
-                for e in eds:
-                    if e in ("X", "SX") and not x_ok:
+                for arm in ARMS:
+                    if arm in ("X", "SX") and not x_ok:
                         if "na" not in row[col]["cls"]:
-                            mismatches.append(("res_raw_na", key, sc, e))
+                            mismatches.append(("acc_raw_na", key, sc, arm))
                         na_cells += 1
                     else:
-                        if row[col]["text"] != fmt_pct(rg[f"acc_{e}"]):
-                            mismatches.append(("res_raw", key, sc, e, row[col]["text"]))
+                        if row[col]["text"] != fmt_pct(rg[f"acc_{arm}"]):
+                            mismatches.append(("acc_raw", key, sc, arm, row[col]["text"]))
                         num_cells += 1
                     col += 1
-
-                for e in eds:
+                for e in eds_all:
                     if e in ("X", "SX") and not x_ok:
                         if "na" not in row[col]["cls"]:
-                            mismatches.append(("res_acc_na", key, sc, e))
+                            mismatches.append(("acc_p_na", key, sc, e))
                         na_cells += 1
                     else:
                         ag = gt["acc"][(m, sc, rule, f"{e} vs U")]
                         if row[col]["text"] != fmt_p(ag["p"]) or (("sig" in row[col]["cls"]) != (ag["p"] < 0.05)):
-                            mismatches.append(("res_acc_p", key, sc, e, row[col]))
+                            mismatches.append(("acc_p", key, sc, e, row[col]))
                         num_cells += 1
                     col += 1
-
-                for e in eds:
-                    if e in ("X", "SX") and not x_ok:
-                        for _ in range(4):
-                            if "na" not in row[col]["cls"]:
-                                mismatches.append(("res_tok_na", key, sc, e))
-                            na_cells += 1
-                            col += 1
-                    else:
-                        tg = gt["tok"][(m, sc, f"{e} vs U")]
-                        col = check_tok_block(row, col, tg, thr_table, (m, sc, f"{e} vs U"), tv, is_pre)
-
-                if rt == "1":
-                    for a in raw_arms:
-                        col = check_raw_tok_arm(row, col, rtg, a, x_ok)
-
-                if ct == "1":
-                    for e in eds:
-                        for ckey, _ in COMPS:
-                            if e in ("X", "SX") and not x_ok:
-                                for _ in range(4):
-                                    if "na" not in row[col]["cls"]:
-                                        mismatches.append(("res_comp_x_na", key, sc, e, ckey))
-                                    na_cells += 1
-                                    col += 1
-                            else:
-                                col = check_comp_block(row, col, m, sc, f"{e} vs U", ckey, tv)
-            assert col == len(row), f"Column count mismatch in Results {key} {sc}: {col} != {len(row)}"
+            assert col == len(row)
 
     for key, tbl in dump["indep"].items():
         if tbl["headerOverlap"]:
             overlaps += 1
-        m_sel, p_sel, ct = key.split("|")
+        parts = key.split("|")
+        metric = parts[0]
+        m_sel = parts[1]
+        p_sel = parts[2] if len(parts) > 2 else "auto"
         modes = ["on", "off"] if m_sel == "side" else [m_sel]
         for r_idx, sc in enumerate(["memory_kv", "memory_vector"]):
             row = tbl["rows"][r_idx]
             assert row[0]["text"] == sc
             col = 1
             for m in modes:
-                rule = ("all_ids" if m == "on" else "both_finished") if p_sel == "auto" else p_sel
-                tg = gt["indT"][(m, sc)]
-                ag = gt["indA"][(m, sc, rule)]
-                exp = [
-                    (str(ag["n"]), None),
-                    (fmt_signed_pct(tg["obs"]), None),
-                    (fmt_signed_pct(tg["pred"]), None),
-                    (fmt_p(tg["p"]), tg["p"] < 0.05),
-                    ("reject" if tg["p"] < 0.05 else "retain", None),
-                    (fmt_pct(ag["obs"]), None),
-                    (fmt_pct(ag["pred"]), None),
-                    (fmt_p(ag["p"]), ag["p"] < 0.05),
-                    ("reject" if ag["p"] < 0.05 else "retain", None),
-                ]
-                for val, sig in exp:
-                    if row[col]["text"] != val or (sig is not None and (("sig" in row[col]["cls"]) != sig)):
-                        mismatches.append(("indep_base", key, sc, col, row[col], val))
-                    num_cells += 1
-                    col += 1
-                if ct == "1":
+                if metric == "tokens":
+                    tg = gt["indT"][(m, sc)]
+                    exp = [
+                        ("155", False),
+                        (fmt_signed_pct(tg["obs"]), False),
+                        (fmt_signed_pct(tg["pred"]), False),
+                        (fmt_p(tg["p"]), tg["p"] < 0.05),
+                        ("reject" if tg["p"] < 0.05 else "retain", False),
+                    ]
+                    for val, sig in exp:
+                        if row[col]["text"] != val or (("sig" in row[col]["cls"]) != sig):
+                            mismatches.append(("indep_tok_tot", key, sc, row[col], val))
+                        num_cells += 1
+                        col += 1
                     for ckey, _ in COMPS:
                         cg = gt["indCompT"][(m, sc, ckey)]
                         if not cg["defined"]:
@@ -958,55 +877,35 @@ def verify_dom(dump: dict, gt: dict) -> dict:
                                 col += 1
                         else:
                             cexp = [
-                                (fmt_signed_pct(cg["obs"]), None),
-                                (fmt_signed_pct(cg["pred"]), None),
+                                (fmt_signed_pct(cg["obs"]), False),
+                                (fmt_signed_pct(cg["pred"]), False),
                                 (fmt_p(cg["p"]), cg["p"] < 0.05),
-                                ("reject" if cg["p"] < 0.05 else "retain", None),
+                                ("reject" if cg["p"] < 0.05 else "retain", False),
                             ]
                             for val, sig in cexp:
-                                if row[col]["text"] != val or (sig is not None and (("sig" in row[col]["cls"]) != sig)):
+                                if row[col]["text"] != val or (("sig" in row[col]["cls"]) != sig):
                                     mismatches.append(("indep_comp", key, sc, ckey, row[col], val))
                                 num_cells += 1
                                 col += 1
-            assert col == len(row)
-
-    for key, tbl in dump["svx"].items():
-        if tbl["headerOverlap"]:
-            overlaps += 1
-        m_sel, p_sel, tv, tb, rt, ct = key.split("|")
-        modes = ["on", "off"] if m_sel == "side" else [m_sel]
-        is_pre = tb == "pre_payload"
-        thr_table = gt["pre_thr"] if is_pre else gt["thr"]
-        for r_idx, sc in enumerate(["memory_kv", "memory_vector"]):
-            row = tbl["rows"][r_idx]
-            assert row[0]["text"] == sc
-            col = 1
-            for m in modes:
-                rule = ("all_ids" if m == "on" else "both_finished") if p_sel == "auto" else p_sel
-                ag = gt["acc"][(m, sc, rule, "S vs X")]
-                tg = gt["tok"][(m, sc, "S vs X")]
-                rtg = gt["raw_tok"][(m, sc, rule)]
-                for val, sig in [
-                    (str(ag["n"]), None),
-                    (fmt_pct(ag["accA"]), None),
-                    (fmt_pct(ag["accB"]), None),
-                    (fmt_p(ag["p"]), ag["p"] < 0.05),
-                ]:
-                    if row[col]["text"] != val or (sig is not None and (("sig" in row[col]["cls"]) != sig)):
-                        mismatches.append(("svx_acc", key, sc, row[col], val))
-                    num_cells += 1
-                    col += 1
-                col = check_tok_block(row, col, tg, thr_table, (m, sc, "S vs X"), tv, is_pre)
-                if rt == "1":
-                    col = check_raw_tok_arm(row, col, rtg, "S", True)
-                    col = check_raw_tok_arm(row, col, rtg, "X", True)
-                if ct == "1":
-                    for ckey, _ in COMPS:
-                        col = check_comp_block(row, col, m, sc, "S vs X", ckey, tv)
+                else:
+                    rule = ("all_ids" if m == "on" else "both_finished") if p_sel == "auto" else p_sel
+                    ag = gt["indA"][(m, sc, rule)]
+                    aexp = [
+                        (str(ag["n"]), False),
+                        (fmt_pct(ag["obs"]), False),
+                        (fmt_pct(ag["pred"]), False),
+                        (fmt_p(ag["p"]), ag["p"] < 0.05),
+                        ("reject" if ag["p"] < 0.05 else "retain", False),
+                    ]
+                    for val, sig in aexp:
+                        if row[col]["text"] != val or (("sig" in row[col]["cls"]) != sig):
+                            mismatches.append(("indep_acc", key, sc, row[col], val))
+                        num_cells += 1
+                        col += 1
             assert col == len(row)
 
     return {
-        "states": len(dump["results"]) + len(dump["indep"]) + len(dump["svx"]),
+        "states": len(dump["tokens"]) + len(dump["accuracy"]) + len(dump["indep"]),
         "numeric_cells": num_cells,
         "na_cells": na_cells,
         "total_data_cells": num_cells + na_cells,

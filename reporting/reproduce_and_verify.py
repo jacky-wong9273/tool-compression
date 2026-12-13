@@ -52,7 +52,7 @@ EXPECTED_SHAS = {
     "per_case_accuracy_tokens.csv": "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f",
     "per_case_step0_pre_payload_tokens.csv": "0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6",
     "per_case_token_components.csv": "ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db",
-    "dashboard.html": "709a695e42941038601beec9c9569a4df1bd04a479b2a55fa57384dcd897be8d",
+    "dashboard.html": "e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2",
 }
 
 FORBIDDEN_ARTIFACT_SHAS = {

@@ -6,8 +6,8 @@
 
 | Role | Path | SHA-256 |
 |------|------|---------|
-| Reporting dashboard (stable reporting copy, token-split previous style) | `reporting/dashboard.html` | `709a695e42941038601beec9c9569a4df1bd04a479b2a55fa57384dcd897be8d` |
-| Reporting dashboard (builder output location, byte-identical) | `studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html` | `709a695e42941038601beec9c9569a4df1bd04a479b2a55fa57384dcd897be8d` |
+| Reporting dashboard (stable reporting copy, split `Token save` & `Accuracy` previous style) | `reporting/dashboard.html` | `e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2` |
+| Reporting dashboard (builder output location, byte-identical) | `studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html` | `e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2` |
 | Canonical recovered per-case accuracy & tokens CSV (`6,254` rows, `0` unfinished slots) | `studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv` | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` |
 | Step-0 pre-payload companion CSV (`bills × P(0,0)`) | `studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv` | `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6` |
 | Per-case token component split CSV (`Input`, `Reasoning`, `Sole output`, `Consolidated output`, `Total`) | `studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv` | `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db` |
@@ -27,5 +27,5 @@
 ## 3. Historicalarchive & external machine boundaries (not for reporting presentation)
 
 - **Pre-retry, mixed-token, and rejected-additive intermediaries:** Removed from this reporting branch and preserved exclusively on local reference-only branch `agy/reference-mixed-token-intermediaries-2026-12-12` (commit `4a656a2bf59988596b14cc02b659f17e303b4b51`; **not** for reporting presentation).
-- **Superseded pre-token-split dashboards:** Preserved on local history branches (`agy/carbon-dashboard-audit-recovered-2026-12-12`); removed from this reporting branch so only the audited token-split dashboard (`709a695e…`) is present.
+- **Superseded pre-token-split dashboards:** Preserved on local history branches (`agy/carbon-dashboard-audit-recovered-2026-12-12`); removed from this reporting branch so only the audited split reporting dashboard (`e68593ea…`) is present.
 - **Intentionally never committed:** API keys, `.env`, credentials, and large raw `model_outputs/` response sidecar trees.

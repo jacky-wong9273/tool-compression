@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the re-audited previous-style static HTML dashboard with raw token splits and component tests.
+"""Generate the split token-save & accuracy previous-style static HTML reporting dashboard.
 
 Sources of truth (read-only):
   - studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv
@@ -7,25 +7,23 @@ Sources of truth (read-only):
   - studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv
       Expected SHA-256: 0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6
   - studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv
+      Expected SHA-256: ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db
 
 Output:
   - studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html
+  - mirrored byte-for-byte at reporting/dashboard.html
 
 Enforces:
   - official_settlement = false everywhere (never claims official or READY).
   - Succeeded-run token accounting only (failed/interrupted sessions excluded; no USD/cache adjustment).
-  - Exact preservation of all previously audited accuracy, total-token, pre-payload, independence,
-    and S vs X figures and PRNG streams (SEED = 20261204, B = 10,000).
-  - Separated raw token set sums (Input, Reasoning, Sole output, Consolidated output, Total)
-    for U, S, X, SX across all 14 sets in thinking on, thinking off, and side by side, following
-    active pairing and same-ground rules.
-  - Component-level token-save hypothesis tests (Summary: Save | Tok/case | @ p=0.05 | p (>0%);
-    Thresholds: 10% | 15% | 20% | @ p=0.05), plus component-level multiplicative Independence
-    and S vs X on memory_kv and memory_vector, showing diagonal NA with no invented p-values
-    whenever the control component sum is zero (thinking-off reasoning).
-  - Locked previous visual style (/workspace/tc-dashboard-fix/src/dashboard.html): collapsible
-    Raw tokens, Component tests, X, and SX columns (X and SX collapsed by default; diagonal NA
-    on X and SX outside memory_kv and memory_vector; no S 15% cut view; no overwhelming disclaimers).
+  - Exact preservation of all audited accuracy, total-token, component-token, and independence
+    figures and PRNG streams (SEED = 20261204, B = 10,000).
+  - Navigation: Results (Overview, Token save, Accuracy), Exploratory analysis (Independence,
+    with Tokens / Accuracy toggle; S vs X view removed), Reference (Data & methods).
+  - X and SX columns always shown (never collapsed by default; diagonal NA outside memory_kv and
+    memory_vector, and on zero-control-sum thinking-off reasoning tests).
+  - Every main column-group section includes a top-right minimize icon button that collapses it to a
+    minimum-width column with a circle-plus expand button, surviving filter re-renders.
 """
 from __future__ import annotations
 
@@ -1106,7 +1104,7 @@ def build_packet(df: pd.DataFrame, df_s0: pd.DataFrame, df_c: pd.DataFrame, comp
     packet = {
         "official_settlement": False,
         "title": "Tool compression",
-        "snapshot": "Re-audited previous-style dashboard with raw I/O & reasoning component split · 12 Dec 2026",
+        "snapshot": "Split token-save & accuracy previous-style dashboard with raw I/O & reasoning component split · 13 Dec 2026",
         "raw_csv_sha256": EXPECTED_RAW_SHA256,
         "step0_csv_sha256": EXPECTED_STEP0_SHA256,
         "components_csv_sha256": comp_sha,
@@ -1244,9 +1242,25 @@ table.mx thead{position:sticky;top:0;z-index:3}
 table.mx thead th{background:var(--surface-2);font-weight:600;font-size:11px;color:var(--ink-2);text-align:center;height:auto;min-height:36px;padding:6px 8px;line-height:1.25;white-space:normal}
 table.mx thead tr.sub th{font-weight:500;font-size:10.5px;color:var(--muted)}
 table.mx thead tr.sub2 th{font-weight:500;font-size:10.5px;color:var(--muted)}
+table.mx thead tr.sub3 th{font-weight:500;font-size:10.5px;color:var(--muted)}
 table.mx th.l,table.mx td.l{position:sticky;left:0;z-index:2;text-align:left;background:var(--surface);min-width:150px;max-width:200px}
 table.mx thead th.l{z-index:4;background:var(--surface-2)}
+table.mx thead th.mode-th{text-align:left;padding:6px 12px}
+table.mx thead th.mode-th .mode-lbl{position:sticky;left:162px;display:inline-block}
 table.mx th.sep,table.mx td.sep{border-left:2px solid var(--line-strong)}
+table.mx thead tr.sub th.sec-th{position:relative;padding:6px 26px 6px 10px;font-weight:600;color:var(--ink-2)}
+table.mx thead tr.sub th.sec-th .sec-lbl{display:block}
+.sec-min{position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);background:transparent;border:1px solid transparent;transition:background .12s,color .12s,border-color .12s}
+.sec-min:hover{background:var(--line);color:var(--ink);border-color:var(--line-2)}
+table.mx thead tr.sub th.sec-collapsed,table.mx th.sec-collapsed,table.mx td.col-collapsed{width:28px;min-width:28px;max-width:28px;padding:0 2px;text-align:center;background:var(--surface-2)}
+.sec-exp{width:22px;height:22px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--accent);background:transparent;transition:background .12s,color .12s}
+.sec-exp:hover{background:var(--accent-soft);color:var(--ink)}
+table.mx thead th.out-grp-th{background:#eaeff4;color:var(--accent);border-left:1.5px solid #b5c3d1;font-weight:600;font-size:10.5px;letter-spacing:.02em;padding:4px 8px}
+table.mx thead th.out-sub-th{background:#f2f5f8;color:var(--ink-2)}
+table.mx thead th.out-first,table.mx td.out-first{border-left:1.5px solid #b5c3d1}
+table.mx td.out-cell{background:#fafbfd}
+table.mx thead th.bnd-th{background:#f3f1eb;border-left:1px dashed var(--line-strong);color:var(--ink-2)}
+table.mx td.bnd{background:#faf9f5;border-left:1px dashed var(--line-2);color:var(--ink-2)}
 table.mx td.num,.num{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 table.mx td.na{
   background:
@@ -1297,12 +1311,12 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       <div class="brand">
         <div class="t">Tool compression</div>
       </div>
-      <div class="grp">Explore</div>
+      <div class="grp">Results</div>
       <button class="nav" type="button" data-view="overview"><span class="lbl">Overview</span></button>
-      <button class="nav on" type="button" data-view="results"><span class="lbl">Results</span></button>
-      <div class="grp">Special analyses</div>
+      <button class="nav on" type="button" data-view="tokens"><span class="lbl">Token save</span></button>
+      <button class="nav" type="button" data-view="accuracy"><span class="lbl">Accuracy</span></button>
+      <div class="grp">Exploratory analysis</div>
       <button class="nav" type="button" data-view="indep"><span class="lbl">Independence</span></button>
-      <button class="nav" type="button" data-view="svx"><span class="lbl">S vs X</span></button>
       <div class="grp">Reference</div>
       <button class="nav" type="button" data-view="methods"><span class="lbl">Data &amp; methods</span></button>
       <div class="foot">
@@ -1326,31 +1340,45 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
   const COMPS = packet.components; // input, reasoning, sole_output, consolidated_output
   const DS = packet.datasets;
 
+  const ARMS_ALL = ["U", "S", "X", "SX"];
+  const EDITORS_ALL = ["S", "X", "SX"];
+
   const RAW_TOK_COLS = [
-    ["input", "Input", "Input tokens = prompt_tokens"],
-    ["reasoning", "Reasoning", "Reasoning tokens = reasoning_tokens from succeeded-session bills (billed inside output_tokens)"],
-    ["sole_output", "Sole out", "Sole output tokens = output_tokens − reasoning_tokens (output excluding reasoning)"],
-    ["consolidated_output", "Cons. out", "Consolidated output tokens = provider output_tokens (sole output + reasoning)"],
-    ["total", "Total", "Total tokens = prompt_tokens + output_tokens (input + consolidated output)"],
+    ["input", "Input", "Input tokens = prompt_tokens", false, false],
+    ["reasoning", "Reasoning", "Reasoning tokens = reasoning_tokens from succeeded-session bills (billed inside output_tokens)", true, true],
+    ["sole_output", "Out (excl. reas.)", "Output excluding reasoning (sole output) = output_tokens − reasoning_tokens", true, false],
+    ["consolidated_output", "Cons. out", "Consolidated output = provider output_tokens (sole output + reasoning)", true, false],
   ];
 
   const COMP_HYP_META = {
     input: { short: "Input", hyp: "prompt_tokens" },
     reasoning: { short: "Reasoning", hyp: "reasoning_tokens" },
-    sole_output: { short: "Sole output", hyp: "out − reasoning" },
-    consolidated_output: { short: "Cons. output", hyp: "out + reasoning" },
+    sole_output: { short: "Out (excl. reas.)", hyp: "out − reasoning" },
+    consolidated_output: { short: "Cons. out", hyp: "out + reasoning" },
   };
 
+  const TOKEN_TEST_TARGETS = [
+    { key: "total", isTotal: true, short: "Total tokens", hyp: "in + cons. out" },
+    { key: "input", isTotal: false, short: "Input", hyp: "prompt_tokens" },
+    { key: "reasoning", isTotal: false, short: "Reasoning", hyp: "reasoning_tokens" },
+    { key: "sole_output", isTotal: false, short: "Out (excl. reas.)", hyp: "out − reasoning" },
+    { key: "consolidated_output", isTotal: false, short: "Cons. out", hyp: "out + reasoning" },
+  ];
+
+  const TOKEN_SAVE_LEAF_COLS = [
+    ["0%", "One-sided paired within-case sign-flip permutation p-value (H1: token save > 0%)", false],
+    ["10%", "One-sided paired case-bootstrap p-value (H1: token save > 10%)", false],
+    ["15%", "One-sided paired case-bootstrap p-value (H1: token save > 15%)", false],
+    ["20%", "One-sided paired case-bootstrap p-value (H1: token save > 20%)", false],
+    ["@ p=0.05", "One-sided 95% lower case-bootstrap saving bound (5th percentile, where one-sided bootstrap p = 0.05)", true],
+  ];
+
   const state = {
-    view: "results",
+    view: "tokens", // overview | tokens | accuracy | indep | methods
     mode: "on", // on | off | side
-    showRawTok: true,
-    showCompTests: true,
-    expandX: false,
-    expandSX: false,
     pairingMode: "auto", // auto | all_ids | both_finished
-    tokenView: "summary", // summary | thresholds
-    thrBasis: "pre_payload", // pre_payload | total_tokens
+    indepMetric: "tokens", // tokens | accuracy
+    collapsed: new Set(),
   };
 
   const main = document.getElementById("main");
@@ -1529,15 +1557,27 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
 
   const IX = indexBy();
 
-  function editorsVisible() {
-    const eds = ["S"];
-    if (state.expandX) eds.push("X");
-    if (state.expandSX) eds.push("SX");
-    return eds;
+  function isCollapsed(secKey) {
+    return state.collapsed.has(secKey);
   }
 
-  function rawTokenArmsResults() {
-    return ["U", ...editorsVisible()];
+  function secHeadCell(secKey, titleHtml, plainLabel, expandedCols, collapsedRowspan, sepFirst) {
+    const sepCls = sepFirst ? "sep " : "";
+    if (isCollapsed(secKey)) {
+      return `<th class="${sepCls}sec-collapsed" colspan="1" rowspan="${collapsedRowspan}" data-sec-id="${esc(secKey)}" title="${esc(plainLabel)} (collapsed)">` +
+        `<button type="button" class="sec-exp" data-act="toggleSec" data-sec="${esc(secKey)}" title="Expand ${esc(plainLabel)}" aria-label="Expand ${esc(plainLabel)}" aria-expanded="false">` +
+        `<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 5.2v5.6M5.2 8h5.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>` +
+        `</button></th>`;
+    }
+    return `<th class="${sepCls}sec-th" colspan="${expandedCols}" data-sec-id="${esc(secKey)}">` +
+      `<span class="sec-lbl">${titleHtml}</span>` +
+      `<button type="button" class="sec-min" data-act="toggleSec" data-sec="${esc(secKey)}" title="Minimize ${esc(plainLabel)}" aria-label="Minimize ${esc(plainLabel)}" aria-expanded="true">` +
+      `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>` +
+      `</button></th>`;
+  }
+
+  function collapsedBodyCell(plainLabel, sepFirst) {
+    return `<td class="${sepFirst ? "sep " : ""}col-collapsed" title="${esc(plainLabel)} (collapsed)"></td>`;
   }
 
   function naTooltip(raw) {
@@ -1555,8 +1595,8 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     return "NA — X not applied at 100% on this set";
   }
 
-  function naCell(raw, sep, customTip) {
-    const cls = "na" + (sep ? " sep" : "");
+  function naCell(raw, sep, customTip, extraCls) {
+    const cls = "na" + (sep ? " sep" : "") + (extraCls ? " " + extraCls : "");
     const tip = customTip || naTooltip(raw);
     return `<td class="${cls}" title="${esc(tip)}"> </td>`;
   }
@@ -1573,11 +1613,12 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     const a = tokRow.arm_A;
     const b = tokRow.arm_B;
     const nStr = fmtSameGroundN(tokRow.n, tokRow.n_total);
-    const compLbl = tokRow.component ? ` · component = ${tokRow.component} (${tokRow.token_field})` : "";
+    const compLbl = tokRow.component ? ` · component = ${tokRow.component} (${tokRow.token_field})` : ` · basis = Total tokens (input + consolidated output)`;
     const bScale = `${b} = ${fmtUnsignedTok(tokRow.tok_per_case_B)} tok/case` +
       (tokRow.tok_per_bill_B != null ? ` (${fmtUnsignedTok(tokRow.tok_per_bill_B)}/bill)` : "");
     const aScale = `${a} = ${fmtUnsignedTok(tokRow.tok_per_case_A)} tok/case`;
     const sums = `Σ${b} = ${fmtInt(tokRow.sum_B)}, Σ${a} = ${fmtInt(tokRow.sum_A)}`;
+    const pointStr = tokRow.savings_point_pct != null ? ` · Save = ${fmtSignedPct(tokRow.savings_point_pct, 1)} (${fmtSignedTok(tokRow.saved_tok_per_case)} tok/case)` : "";
     const med = tokRow.median_case_savings_pct != null
       ? ` · median case = ${fmtSignedPct(tokRow.median_case_savings_pct, 1)} (${tokRow.cases_saved}/${tokRow.n} saved)`
       : "";
@@ -1585,153 +1626,72 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       ? ` · boot draws with ${b}>0: ${tokRow.boot_draws_used}/${packet.b_boot}`
       : "";
     const note = extraNote ? ` · ${extraNote}` : "";
-    return `thinking-${m} · ${tokRow.pair}${compLbl} · ${nStr} · pairing = both_finished · ${sums} (${bScale}, ${aScale})${med}${bootNote}${note}`;
+    return `thinking-${m} · ${tokRow.pair}${compLbl} · ${nStr} · pairing = both_finished · ${sums} (${bScale}, ${aScale})${pointStr}${med}${bootNote}${note}`;
   }
 
-  function tokenPermTip(tokRow, extraNote) {
+  function tokenPermTip(tokRow) {
     if (!tokRow) return "";
     const pDetail = tokRow.perm_kind && tokRow.perm_kind.startsWith("exact_")
       ? `exact ${tokRow.perm_draws} sign-flips (${tokRow.perm_exceed_count}/${tokRow.perm_draws} ≥ obs)`
       : `sign-flip perm B=${packet.b_perm} (${tokRow.perm_exceed_count}/${tokRow.perm_draws} ≥ obs)`;
-    return tokenSummaryTip(tokRow, `1-sided H1: save > 0%, ${pDetail}` + (extraNote ? ` · ${extraNote}` : ""));
+    return tokenSummaryTip(tokRow, `1-sided H1: save > 0%, ${pDetail}`);
   }
 
-  function tokenThrTip(thrRow, tokRow, extraNote) {
+  function totalThrTip(thrRow, tokRow) {
     if (!thrRow) return "";
-    const isPre = state.thrBasis === "pre_payload";
-    const basisLbl = isPre ? "Pre-payload (bills × Step-0 prompt)" : "Total tokens (unadjusted)";
     const lcDiag = IX.lcBase.get([thrRow.thinking_mode, thrRow.scope, thrRow.pair].join("|"));
     const lcNote = lcDiag
       ? ` · vs matched multi_turn_base: ${lcDiag.abs_saved_ratio_lc_over_base.toFixed(2)}× abs saved (${fmtSignedPct(lcDiag.lc_saved_pct_of_matched_base_U, 1)} of base U)`
       : "";
     const base = tokRow
-      ? (isPre
-          ? `Pre-payload save = ${fmtSignedPct(thrRow.savings_point_pct, 1)} (${thrRow.arm_B} = ${fmtUnsignedTok(tokRow.pre_payload_tok_per_case_B)} pre-tok/case, ${thrRow.arm_A} = ${fmtUnsignedTok(tokRow.pre_payload_tok_per_case_A)} pre-tok/case), raw cohort save = ${fmtSignedPct(tokRow.savings_point_pct, 1)}, ${fmtSignedTok(tokRow.saved_tok_per_case)} tok/case`
-          : `Save = ${fmtSignedPct(tokRow.savings_point_pct, 1)}, ${fmtSignedTok(tokRow.saved_tok_per_case)} tok/case, ${thrRow.arm_B} = ${fmtUnsignedTok(tokRow.tok_per_case_B)} tok/case`)
+      ? `Save = ${fmtSignedPct(tokRow.savings_point_pct, 1)}, ${fmtSignedTok(tokRow.saved_tok_per_case)} tok/case, Σ${tokRow.arm_B} = ${fmtInt(tokRow.sum_B)}, Σ${tokRow.arm_A} = ${fmtInt(tokRow.sum_A)}`
       : `Save = ${fmtSignedPct(thrRow.savings_point_pct, 1)}`;
     const nStr = fmtSameGroundN(thrRow.n, thrRow.n_total);
-    const note = extraNote ? ` · ${extraNote}` : "";
-    return `thinking-${thrRow.thinking_mode} · ${thrRow.pair} · ${nStr} · pairing = both_finished · basis = ${basisLbl} · 1-sided case bootstrap H1: save > ${thrRow.threshold_pct.toFixed(0)}% (${base})${lcNote}${note}`;
+    return `thinking-${thrRow.thinking_mode} · ${thrRow.pair} · basis = Total tokens (input + consolidated output) · ${nStr} · pairing = both_finished · 1-sided case bootstrap (B=${packet.b_boot}) H1: save > ${thrRow.threshold_pct.toFixed(0)}% (${base})${lcNote}`;
   }
 
-  function tokenThrBoundTip(anyThrRow, tokRow, extraNote) {
-    if (!tokRow) return "";
-    const isPre = state.thrBasis === "pre_payload";
-    if (!isPre) {
-      return tokenSummaryTip(
-        tokRow,
-        `1-sided 95% lower case-bootstrap bound on total tokens (unadjusted, B=${packet.b_boot})` +
-          (extraNote ? ` · ${extraNote}` : "")
-      );
-    }
-    const nStr = fmtSameGroundN(tokRow.n, tokRow.n_total);
-    const preSave = anyThrRow ? anyThrRow.savings_point_pct : tokRow.pre_payload_savings_point_pct;
-    const preLo = anyThrRow ? anyThrRow.boot_lower_95_one_sided_pct : tokRow.pre_payload_boot_lower_95_one_sided_pct;
-    const note = extraNote ? ` · ${extraNote}` : "";
-    return `thinking-${tokRow.thinking_mode} · ${tokRow.pair} · ${nStr} · pairing = both_finished · basis = Pre-payload (bills × Step-0 prompt) · Pre-payload save = ${fmtSignedPct(preSave, 1)}, @ p=0.05 = ${fmtSignedPct(preLo, 1)} (${tokRow.arm_B} = ${fmtUnsignedTok(tokRow.pre_payload_tok_per_case_B)} pre-tok/case, ${tokRow.arm_A} = ${fmtUnsignedTok(tokRow.pre_payload_tok_per_case_A)} pre-tok/case; raw total save = ${fmtSignedPct(tokRow.savings_point_pct, 1)}, ${fmtSignedTok(tokRow.saved_tok_per_case)} tok/case) · 1-sided 95% lower case-bootstrap bound (B=${packet.b_boot})${note}`;
-  }
-
-  function compThrTip(thrRow, compRow, extraNote) {
+  function compThrTip(thrRow, compRow) {
     if (!thrRow || !compRow) return "";
     const nStr = fmtSameGroundN(thrRow.n, thrRow.n_total);
     const bUsed = thrRow.boot_draws_used || packet.b_boot;
-    const note = extraNote ? ` · ${extraNote}` : "";
-    return `thinking-${thrRow.thinking_mode} · ${thrRow.pair} · component = ${thrRow.component} (${thrRow.threshold_basis}) · ${nStr} · pairing = both_finished · 1-sided case bootstrap (B=${bUsed}) H1: save > ${thrRow.threshold_pct.toFixed(0)}% (Save = ${fmtSignedPct(compRow.savings_point_pct, 1)}, ${fmtSignedTok(compRow.saved_tok_per_case)} tok/case, Σ${compRow.arm_B} = ${fmtInt(compRow.sum_B)}, Σ${compRow.arm_A} = ${fmtInt(compRow.sum_A)})${note}`;
+    return `thinking-${thrRow.thinking_mode} · ${thrRow.pair} · component = ${thrRow.component} (${thrRow.threshold_basis}) · ${nStr} · pairing = both_finished · 1-sided case bootstrap (B=${bUsed}) H1: save > ${thrRow.threshold_pct.toFixed(0)}% (Save = ${fmtSignedPct(compRow.savings_point_pct, 1)}, ${fmtSignedTok(compRow.saved_tok_per_case)} tok/case, Σ${compRow.arm_B} = ${fmtInt(compRow.sum_B)}, Σ${compRow.arm_A} = ${fmtInt(compRow.sum_A)})`;
   }
 
-  function renderTokenBlockCells(tokRow, thrLookup, sep0, rowAccN, rowAccRule) {
-    let html = "";
-    const mismatchN = tokRow && rowAccN != null && tokRow.n !== rowAccN;
-    const mismatchNote = mismatchN ? `token n = ${tokRow.n} both_finished (row accuracy uses ${rowAccRule} n = ${rowAccN})` : "";
-    const nBadge = mismatchN ? `<span class="subn">n=${esc(String(tokRow.n))}</span>` : "";
-
-    if (state.tokenView === "summary") {
-      if (!tokRow) {
-        return `<td class="num${sep0 ? " sep" : ""}">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>`;
-      }
-      const baseTip = tokenSummaryTip(tokRow, mismatchNote);
-      const boundTip = tokenSummaryTip(tokRow, `1-sided 95% lower case-bootstrap bound (B=${packet.b_boot})` + (mismatchNote ? ` · ${mismatchNote}` : ""));
-      const permTip = tokenPermTip(tokRow, mismatchNote);
-      const pVal = fnum(tokRow.p_perm_one_sided_saving_gt_0);
-      const sig = pVal != null && pVal < 0.05;
-      html += `<td class="num${sep0 ? " sep" : ""}" title="${esc(baseTip)}">${nBadge}${esc(fmtSignedPct(tokRow.savings_point_pct, 1))}</td>`;
-      html += `<td class="num" title="${esc(baseTip)}">${esc(fmtSignedTok(tokRow.saved_tok_per_case))}</td>`;
-      html += `<td class="num" title="${esc(boundTip)}">${esc(fmtSignedPct(tokRow.boot_lower_95_one_sided_pct, 1))}</td>`;
-      html += `<td class="num${sig ? " sig" : ""}" title="${esc(permTip)}"><span class="p">${esc(fmtP(pVal))}</span></td>`;
-      return html;
-    }
-
-    THRS.forEach((thr, ti) => {
-      const row = thrLookup(thr);
-      const sep = sep0 && ti === 0 ? " sep" : "";
-      const badge = ti === 0 ? nBadge : "";
-      if (!row) {
-        html += `<td class="num${sep}">—</td>`;
-        return;
-      }
-      const pVal = fnum(row.p_one_sided_gt_threshold);
-      const sig = pVal != null && pVal < 0.05;
-      const tip = tokenThrTip(row, tokRow, mismatchNote);
-      html += `<td class="num${sep}${sig ? " sig" : ""}" title="${esc(tip)}">${badge}<span class="p">${esc(fmtP(pVal))}</span></td>`;
-    });
-    const any = thrLookup(THRS[0]) || tokRow;
-    const isPre = state.thrBasis === "pre_payload";
-    const boundTip = tokenThrBoundTip(any, tokRow, mismatchNote);
-    const boundVal = any ? (isPre && any.boot_lower_95_one_sided_pct != null ? any.boot_lower_95_one_sided_pct : tokRow.boot_lower_95_one_sided_pct) : null;
-    html += `<td class="num"${boundTip ? ` title="${esc(boundTip)}"` : ""}>${boundVal != null ? esc(fmtSignedPct(boundVal, 1)) : "—"}</td>`;
-    return html;
-  }
-
-  function renderComponentBlockCells(compRow, thrLookup, sep0, rowAccN, rowAccRule) {
-    if (compRow && !compRow.ratio_defined) {
-      const tip = zeroControlTip(compRow);
+  function renderFiveColTokenSaveCells(baseRow, thrLookup, isComponent, sep0) {
+    if (isComponent && baseRow && !baseRow.ratio_defined) {
+      const tip = zeroControlTip(baseRow);
       let h = "";
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < 5; k++) {
         h += naCell(null, sep0 && k === 0, tip);
       }
       return h;
     }
-    let html = "";
-    const mismatchN = compRow && rowAccN != null && compRow.n !== rowAccN;
-    const mismatchNote = mismatchN ? `token n = ${compRow.n} both_finished (row accuracy uses ${rowAccRule} n = ${rowAccN})` : "";
-    const nBadge = mismatchN ? `<span class="subn">n=${esc(String(compRow.n))}</span>` : "";
-
-    if (state.tokenView === "summary") {
-      if (!compRow) {
-        return `<td class="num${sep0 ? " sep" : ""}">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>`;
-      }
-      const bUsed = compRow.boot_draws_used || packet.b_boot;
-      const baseTip = tokenSummaryTip(compRow, mismatchNote);
-      const boundTip = tokenSummaryTip(compRow, `1-sided 95% lower case-bootstrap bound (B=${bUsed})` + (mismatchNote ? ` · ${mismatchNote}` : ""));
-      const permTip = tokenPermTip(compRow, mismatchNote);
-      const pVal = fnum(compRow.p_perm_one_sided_saving_gt_0);
-      const sig = pVal != null && pVal < 0.05;
-      html += `<td class="num${sep0 ? " sep" : ""}" title="${esc(baseTip)}">${nBadge}${esc(fmtSignedPct(compRow.savings_point_pct, 1))}</td>`;
-      html += `<td class="num" title="${esc(baseTip)}">${esc(fmtSignedTok(compRow.saved_tok_per_case))}</td>`;
-      html += `<td class="num" title="${esc(boundTip)}">${esc(fmtSignedPct(compRow.boot_lower_95_one_sided_pct, 1))}</td>`;
-      html += `<td class="num${sig ? " sig" : ""}" title="${esc(permTip)}"><span class="p">${esc(fmtP(pVal))}</span></td>`;
-      return html;
+    if (!baseRow) {
+      return `<td class="num${sep0 ? " sep" : ""}">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num bnd">—</td>`;
     }
+    let html = "";
+    const p0 = fnum(baseRow.p_perm_one_sided_saving_gt_0);
+    const sig0 = p0 != null && p0 < 0.05;
+    const tip0 = tokenPermTip(baseRow);
+    html += `<td class="num${sep0 ? " sep" : ""}${sig0 ? " sig" : ""}" title="${esc(tip0)}"><span class="p">${esc(fmtP(p0))}</span></td>`;
 
-    THRS.forEach((thr, ti) => {
-      const row = thrLookup(thr);
-      const sep = sep0 && ti === 0 ? " sep" : "";
-      const badge = ti === 0 ? nBadge : "";
-      if (!row) {
-        html += `<td class="num${sep}">—</td>`;
+    THRS.forEach((thr) => {
+      const trow = thrLookup(thr);
+      if (!trow) {
+        html += `<td class="num">—</td>`;
         return;
       }
-      const pVal = fnum(row.p_one_sided_gt_threshold);
-      const sig = pVal != null && pVal < 0.05;
-      const tip = compThrTip(row, compRow, mismatchNote);
-      html += `<td class="num${sep}${sig ? " sig" : ""}" title="${esc(tip)}">${badge}<span class="p">${esc(fmtP(pVal))}</span></td>`;
+      const pv = fnum(trow.p_one_sided_gt_threshold);
+      const sig = pv != null && pv < 0.05;
+      const tip = isComponent ? compThrTip(trow, baseRow) : totalThrTip(trow, baseRow);
+      html += `<td class="num${sig ? " sig" : ""}" title="${esc(tip)}"><span class="p">${esc(fmtP(pv))}</span></td>`;
     });
-    const bUsed = compRow ? (compRow.boot_draws_used || packet.b_boot) : packet.b_boot;
-    const boundTip = compRow
-      ? tokenSummaryTip(compRow, `1-sided 95% lower case-bootstrap bound on ${compRow.component} (B=${bUsed})` + (mismatchNote ? ` · ${mismatchNote}` : ""))
-      : "";
-    const boundVal = compRow ? compRow.boot_lower_95_one_sided_pct : null;
-    html += `<td class="num"${boundTip ? ` title="${esc(boundTip)}"` : ""}>${boundVal != null ? esc(fmtSignedPct(boundVal, 1)) : "—"}</td>`;
+
+    const bUsed = baseRow.boot_draws_used || packet.b_boot;
+    const bndLbl = isComponent ? baseRow.component : "total_tokens";
+    const boundTip = tokenSummaryTip(baseRow, `1-sided 95% lower case-bootstrap bound (@ p=0.05) on ${bndLbl} (B=${bUsed})`);
+    const boundVal = fnum(baseRow.boot_lower_95_one_sided_pct);
+    html += `<td class="num bnd" title="${esc(boundTip)}">${boundVal != null ? esc(fmtSignedPct(boundVal, 1)) : "—"}</td>`;
     return html;
   }
 
@@ -1739,12 +1699,13 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     if ((arm === "X" || arm === "SX") && !xOk) {
       let h = "";
       for (let k = 0; k < RAW_TOK_COLS.length; k++) {
-        h += naCell(rawAccRow, sep0 && k === 0);
+        const isOutFirst = RAW_TOK_COLS[k][4];
+        h += naCell(rawAccRow, sep0 && k === 0, null, isOutFirst ? "out-first" : "");
       }
       return h;
     }
     if (!rawTokRow) {
-      return RAW_TOK_COLS.map((_, k) => `<td class="num${sep0 && k === 0 ? " sep" : ""}">—</td>`).join("");
+      return RAW_TOK_COLS.map((c, k) => `<td class="num${sep0 && k === 0 ? " sep" : ""}${c[3] ? " out-cell" : ""}${c[4] ? " out-first" : ""}">—</td>`).join("");
     }
     const m = rawTokRow.thinking_mode;
     const rule = rawTokRow.pairing_rule;
@@ -1754,7 +1715,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     const repBills = rawTokRow["reasoning_reported_bills_" + arm];
     const nStr = fmtSameGroundN(na, nTot);
 
-    return RAW_TOK_COLS.map(([ckey, _clab, cdesc], k) => {
+    return RAW_TOK_COLS.map(([ckey, _clab, cdesc, isOut, isOutFirst], k) => {
       const sumVal = rawTokRow[`${ckey}_sum_${arm}`];
       const perCase = rawTokRow[`${ckey}_per_case_${arm}`];
       let extra = "";
@@ -1764,7 +1725,8 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
           : ` · reported on ${repBills}/${bills} succeeded-session bills`;
       }
       const tip = `thinking-${m} · arm ${arm} · ${cdesc} · set sum = ${fmtInt(sumVal)} (${fmtUnsignedTok(perCase)} tok/case across ${bills} bills) · ${nStr} · pairing = ${rule}${extra}`;
-      return `<td class="num${sep0 && k === 0 ? " sep" : ""}" title="${esc(tip)}">${esc(fmtInt(sumVal))}</td>`;
+      const cls = "num" + (sep0 && k === 0 ? " sep" : "") + (isOut ? " out-cell" : "") + (isOutFirst ? " out-first" : "");
+      return `<td class="${cls}" title="${esc(tip)}">${esc(fmtInt(sumVal))}</td>`;
     }).join("");
   }
 
@@ -1784,43 +1746,18 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       return `<button type="button" class="${on ? "on" : ""}" data-act="pair" data-value="${v}">${lab}</button>`;
     }).join("");
 
-    const tokViews = [
-      ["summary", "Summary"],
-      ["thresholds", "Thresholds"],
-    ].map(([v, lab]) => `<button type="button" class="${state.tokenView === v ? "on" : ""}" data-act="tokview" data-value="${v}">${lab}</button>`).join("");
+    const indepMetrics = [
+      ["tokens", "Tokens"],
+      ["accuracy", "Accuracy"],
+    ].map(([v, lab]) => `<button type="button" class="${state.indepMetric === v ? "on" : ""}" data-act="indepMetric" data-value="${v}">${lab}</button>`).join("");
 
-    const thrBases = [
-      ["pre_payload", "Pre-payload"],
-      ["total_tokens", "Total tokens"],
-    ].map(([v, lab]) => `<button type="button" class="${state.thrBasis === v ? "on" : ""}" data-act="thrbasis" data-value="${v}">${lab}</button>`).join("");
-
-    const rawTokBtn = `<button type="button" class="tog ${state.showRawTok ? "on" : ""}" data-act="togRawTok"><span class="dot"></span>${state.showRawTok ? "Raw tokens shown" : "Show raw tokens"}</button>`;
-    const compBtn = `<button type="button" class="tog ${state.showCompTests ? "on" : ""}" data-act="togComp"><span class="dot"></span>${state.showCompTests ? "Component tests shown" : "Show component tests"}</button>`;
-    const xBtn = `<button type="button" class="tog ${state.expandX ? "on" : ""}" data-act="expX"><span class="dot"></span>${state.expandX ? "X columns shown" : "Expand X"}</button>`;
-    const sxBtn = `<button type="button" class="tog ${state.expandSX ? "on" : ""}" data-act="expSX"><span class="dot"></span>${state.expandSX ? "SX columns shown" : "Expand SX"}</button>`;
-
-    const showPair = state.view === "results" || state.view === "svx" || state.view === "indep";
-    const showTokView = state.view === "results" || state.view === "svx";
-    const showThrBasis = showTokView && state.tokenView === "thresholds";
-    const showColsResults = state.view === "results";
-    const showColsSvx = state.view === "svx";
-    const showColsIndep = state.view === "indep";
-
-    let colTogs = "";
-    if (showColsResults) {
-      colTogs = `<div class="fl"><span class="k">Columns</span>${rawTokBtn}${compBtn}${xBtn}${sxBtn}</div>`;
-    } else if (showColsSvx) {
-      colTogs = `<div class="fl"><span class="k">Columns</span>${rawTokBtn}${compBtn}</div>`;
-    } else if (showColsIndep) {
-      colTogs = `<div class="fl"><span class="k">Columns</span>${compBtn}</div>`;
-    }
+    const showIndepMetric = state.view === "indep";
+    const showPair = state.view === "accuracy" || (state.view === "indep" && state.indepMetric === "accuracy");
 
     return `<div class="filters">
       <div class="fl"><span class="k">Thinking</span><div class="seg" role="radiogroup">${modes}</div></div>
+      ${showIndepMetric ? `<div class="fl"><span class="k">View</span><div class="seg" role="radiogroup">${indepMetrics}</div></div>` : ""}
       ${showPair ? `<div class="fl"><span class="k">Accuracy pairing</span><div class="seg" role="radiogroup">${rules}</div></div>` : ""}
-      ${showTokView ? `<div class="fl"><span class="k">Token view</span><div class="seg" role="radiogroup">${tokViews}</div></div>` : ""}
-      ${showThrBasis ? `<div class="fl"><span class="k">Threshold basis</span><div class="seg" role="radiogroup">${thrBases}</div></div>` : ""}
-      ${colTogs}
       <div class="spacer"></div>
     </div>`;
   }
@@ -1829,96 +1766,193 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     return `<div class="head"><div class="tt"><h1>${title}</h1><div class="sub">${sub}</div></div></div>`;
   }
 
-  function renderResults() {
+  function renderTokens() {
     const modes = viewModes();
-    const eds = editorsVisible();
-    const rawArms = rawTokenArmsResults();
     const one = modes.length === 1;
-    const isSum = state.tokenView === "summary";
-    const isPre = state.thrBasis === "pre_payload";
-    const title = `Results · ${one ? "thinking " + modes[0] : "side by side"}`;
-    const sub = isSum
-      ? `14 scoring sets vs control U (same thinking mode, case ids, and pairing rule; prerequisites &amp; failed-try sessions excluded). Raw token sums &amp; token-save hypothesis tests split into Input (prompt), Reasoning, Sole output (output − reasoning), Consolidated output (output + reasoning), and Total (input + consolidated output).`
-      : (isPre
-          ? `14 scoring sets vs control U (same thinking mode, case ids, and pairing rule). Total-token threshold basis defaults to Pre-payload (bills × Turn-0 Step-0 prompt) &gt; 10% / 15% / 20%; component threshold blocks test exact Input, Reasoning, Sole output, and Consolidated output &gt; 10% / 15% / 20%.`
-          : `14 scoring sets vs control U (same thinking mode, case ids, and pairing rule). Thresholds test unadjusted Total tokens and each separated raw component (Input, Reasoning, Sole output, Consolidated output) &gt; 10% / 15% / 20% + @ p=0.05.`);
+    const title = `Token save · ${one ? "thinking " + modes[0] : "side by side"}`;
+    const sub = `14 scoring sets vs control U (same thinking mode, identical case_ids, pairing = both_finished; prerequisites &amp; failed-try sessions excluded). Raw token sums for U, S, X, SX across Input and grouped Output (Reasoning, Out excl. reasoning, Cons. output), followed by one-sided token-save tests (0%, 10%, 15%, 20%, and 95% lower bound @ p=0.05) on exact Total tokens and each component.`;
 
-    const rawAccN = 2 + eds.length;
-    const accHypN = eds.length;
-    const totTokN = eds.length * 4;
-    const rawTokN = state.showRawTok ? rawArms.length * RAW_TOK_COLS.length : 0;
-    const compTokN = state.showCompTests ? eds.length * COMPS.length * 4 : 0;
-    const perMode = rawAccN + accHypN + totTokN + rawTokN + compTokN;
+    const sections = [];
+    ARMS_ALL.forEach((a) => {
+      sections.push({
+        kind: "raw",
+        arm: a,
+        secKey: `tokens:raw_${a}`,
+        plain: `Raw token use · ${a}`,
+        titleHtml: `Raw token use · ${a}<br><span class="hyp">set sum · succeeded run</span>`,
+        cols: RAW_TOK_COLS.length,
+      });
+    });
+    EDITORS_ALL.forEach((e) => {
+      TOKEN_TEST_TARGETS.forEach((tgt) => {
+        const hypTxt = tgt.isTotal
+          ? `1 − ΣT_${e}/ΣT_U · ${tgt.hyp}`
+          : `1 − Σ/Σ_U · ${tgt.hyp}`;
+        sections.push({
+          kind: "test",
+          editor: e,
+          target: tgt,
+          secKey: `tokens:save_${e}_${tgt.key}`,
+          plain: `${tgt.short} save · ${e} vs U`,
+          titleHtml: `${esc(tgt.short)} · ${e} vs U<br><span class="hyp">${esc(hypTxt)}</span>`,
+          cols: 5,
+        });
+      });
+    });
+
+    const perMode = sections.reduce((acc, s) => acc + (isCollapsed(s.secKey) ? 1 : s.cols), 0);
+
+    function modeHead() {
+      return modes.map((m) => {
+        const lab = `thinking-${m} · pairing: both_finished · exact succeeded-run tokens`;
+        return `<th class="sep mode-th" colspan="${perMode}"><span class="mode-lbl">${esc(lab)}</span></th>`;
+      }).join("");
+    }
+
+    function sectionHead() {
+      return modes.map(() =>
+        sections.map((s) => secHeadCell(s.secKey, s.titleHtml, s.plain, s.cols, 3, true)).join("")
+      ).join("");
+    }
+
+    function groupHead() {
+      return modes.map(() => {
+        let h = "";
+        sections.forEach((s) => {
+          if (isCollapsed(s.secKey)) return;
+          if (s.kind === "raw") {
+            const inCol = RAW_TOK_COLS[0];
+            h += `<th class="sep" rowspan="2" title="${esc(inCol[2])}">${esc(inCol[1])}</th>`;
+            h += `<th class="out-grp-th" colspan="3" title="Output tokens: Reasoning, Output excluding reasoning (sole output), and Consolidated output (sole + reasoning)">Output</th>`;
+          } else {
+            TOKEN_SAVE_LEAF_COLS.forEach(([clab, cdesc, isBnd], k) => {
+              const cls = [k === 0 ? "sep" : "", isBnd ? "bnd-th" : ""].filter(Boolean).join(" ");
+              h += `<th${cls ? ` class="${cls}"` : ""} rowspan="2" title="${esc(cdesc)}">${esc(clab)}</th>`;
+            });
+          }
+        });
+        return h;
+      }).join("");
+    }
+
+    function leafHead() {
+      return modes.map(() => {
+        let h = "";
+        sections.forEach((s) => {
+          if (isCollapsed(s.secKey)) return;
+          if (s.kind === "raw") {
+            for (let k = 1; k < RAW_TOK_COLS.length; k++) {
+              const [_ck, clab, cdesc, _isOut, isOutFirst] = RAW_TOK_COLS[k];
+              h += `<th class="out-sub-th${isOutFirst ? " out-first" : ""}" title="${esc(cdesc)}">${esc(clab)}</th>`;
+            }
+          }
+        });
+        return h;
+      }).join("");
+    }
+
+    function cellsForMode(scope, m) {
+      const rule = "both_finished";
+      const xOk = XFULL.has(scope);
+      const raw = IX.raw.get([m, scope, rule].join("|"));
+      const rawTok = IX.rawTok.get([m, scope, rule].join("|"));
+      let html = "";
+
+      sections.forEach((s) => {
+        if (isCollapsed(s.secKey)) {
+          html += collapsedBodyCell(s.plain, true);
+          return;
+        }
+        if (s.kind === "raw") {
+          html += renderRawTokenArmCells(rawTok, raw, s.arm, xOk, true);
+          return;
+        }
+        const e = s.editor;
+        if ((e === "X" || e === "SX") && !xOk) {
+          for (let k = 0; k < 5; k++) {
+            html += naCell(raw, k === 0);
+          }
+          return;
+        }
+        if (s.target.isTotal) {
+          const tokRow = IX.tok.get([m, scope, e + " vs U"].join("|"));
+          const thrLookup = (thr) => IX.thr.get([m, scope, e + " vs U", String(thr)].join("|"));
+          html += renderFiveColTokenSaveCells(tokRow, thrLookup, false, true);
+        } else {
+          const cRow = IX.compTok.get([m, scope, e + " vs U", s.target.key].join("|"));
+          const cThrLookup = (thr) => IX.compThr.get([m, scope, e + " vs U", s.target.key, String(thr)].join("|"));
+          html += renderFiveColTokenSaveCells(cRow, cThrLookup, true, true);
+        }
+      });
+
+      return html;
+    }
+
+    const body = CATS.map((scope) => {
+      const rawOn = IX.raw.get(["on", scope, "both_finished"].join("|"));
+      const setTip = rawOn ? `${scope} · n = ${rawOn.n_U} scoring cases` : scope;
+      return `<tr><td class="l" title="${esc(setTip)}">${esc(scope)}</td>${modes.map((m) => cellsForMode(scope, m)).join("")}</tr>`;
+    }).join("");
+
+    const thead = `
+      <tr>
+        <th class="l" rowspan="4">Set</th>
+        ${modeHead()}
+      </tr>
+      <tr class="sub">${sectionHead()}</tr>
+      <tr class="sub2">${groupHead()}</tr>
+      <tr class="sub3">${leafHead()}</tr>`;
+
+    const footTxt = `Same-ground rule: identical scoring case_ids within each thinking mode (pairing = both_finished; 0 unfinished slots across 3,127 cases/mode). Raw token use shows Input = prompt_tokens and grouped Output: Reasoning, Out (excl. reas.) = output − reasoning, Cons. out = provider output_tokens (sole + reasoning). Token-save tests evaluate exact Total tokens (Input + Cons. out) and each component: 0% (1-sided sign-flip perm), 10% / 15% / 20% (1-sided case bootstrap), and @ p=0.05 (1-sided 95% lower saving bound). Diagonal NA where X &lt; 100% or control sum is 0. Green: p &lt; 0.05.`;
+
+    return `${headHtml(esc(title), sub)}
+      ${filtersHtml()}
+      <div class="content"><div class="panel">
+        <div class="ph"><h2>Token save</h2><span class="meta">Succeeded-run tokens · U, S, X, SX raw components &amp; token-save tests vs U · X / SX numeric on memory_kv &amp; memory_vector</span></div>
+        <div class="pb"><table class="mx"><thead>${thead}</thead><tbody>${body}</tbody></table></div>
+        <div class="pf">${footTxt}</div>
+      </div></div>`;
+  }
+
+  function renderAccuracy() {
+    const modes = viewModes();
+    const one = modes.length === 1;
+    const title = `Accuracy · ${one ? "thinking " + modes[0] : "side by side"}`;
+    const sub = `14 scoring sets across U, S, X, and SX (same thinking mode, identical case_ids, and active pairing rule; prerequisites excluded). Raw accuracy followed by two-sided exact paired McNemar comparison vs control U (H0: no difference in accuracy).`;
+
+    const rawSecKey = "accuracy:raw";
+    const cmpSecKey = "accuracy:cmp";
+    const rawCols = 1 + ARMS_ALL.length; // n, U, S, X, SX
+    const cmpCols = EDITORS_ALL.length; // S vs U, X vs U, SX vs U
+    const perMode = (isCollapsed(rawSecKey) ? 1 : rawCols) + (isCollapsed(cmpSecKey) ? 1 : cmpCols);
 
     function modeHead() {
       return modes.map((m) => {
         const rule = pairingFor(m);
-        const lab = `thinking-${m} · acc & raw tok: ${rule} · save tests: both_finished`;
-        return `<th class="sep" colspan="${perMode}">${esc(lab)}</th>`;
+        const lab = `thinking-${m} · pairing: ${rule}`;
+        return `<th class="sep mode-th" colspan="${perMode}"><span class="mode-lbl">${esc(lab)}</span></th>`;
       }).join("");
     }
 
     function sectionHead() {
       return modes.map(() => {
         let h = "";
-        h += `<th class="sep" colspan="${rawAccN}">Raw accuracy<br><span class="hyp">same case_ids</span></th>`;
-        h += `<th class="sep" colspan="${accHypN}">Comparison vs control<br><span class="hyp">H0: accuracy equal (2-sided)</span></th>`;
-        eds.forEach((e, i) => {
-          const hypTxt = isSum
-            ? `Total (in + cons. out) · 1 − ΣT_${e}/ΣT_U`
-            : (isPre
-                ? `Pre-payload (bills×P0) &gt; 10/15/20% · @ p=0.05`
-                : `Unadj. total &gt; 10 / 15 / 20% · @ p=0.05`);
-          h += `<th class="${i === 0 ? "sep" : ""}" colspan="4">Token-save · ${e} vs U<br><span class="hyp">${hypTxt}</span></th>`;
-        });
-        if (state.showRawTok) {
-          rawArms.forEach((a) => {
-            h += `<th class="sep" colspan="${RAW_TOK_COLS.length}">Raw token use · ${a}<br><span class="hyp">set sum · succeeded run</span></th>`;
-          });
-        }
-        if (state.showCompTests) {
-          eds.forEach((e) => {
-            COMPS.forEach((c) => {
-              const meta = COMP_HYP_META[c.key];
-              const subHyp = isSum
-                ? `1 − Σ/${"Σ_U"} · ${meta.hyp}`
-                : `${meta.hyp} &gt; 10/15/20% · @0.05`;
-              h += `<th class="sep" colspan="4">${esc(meta.short)} save · ${e} vs U<br><span class="hyp">${subHyp}</span></th>`;
-            });
-          });
-        }
+        h += secHeadCell(rawSecKey, `Raw accuracy<br><span class="hyp">same case_ids</span>`, "Raw accuracy", rawCols, 2, true);
+        h += secHeadCell(cmpSecKey, `Comparison vs control<br><span class="hyp">H0: no difference in accuracy (two-sided)</span>`, "Comparison vs control", cmpCols, 2, true);
         return h;
       }).join("");
     }
 
     function subHeads() {
-      const tokLeaf = (sepFirst) => isSum
-        ? `<th class="${sepFirst ? "sep" : ""}">Save</th><th>Tok/case</th><th>@ p=0.05</th><th>p (&gt;0%)</th>`
-        : `<th class="${sepFirst ? "sep" : ""}">10%</th><th>15%</th><th>20%</th><th>@ p=0.05</th>`;
-
       return modes.map(() => {
         let h = "";
-        h += `<th class="sep">n</th>`;
-        h += `<th>U</th>`;
-        eds.forEach((e) => { h += `<th>${e}</th>`; });
-        eds.forEach((e, i) => {
-          h += `<th class="${i === 0 ? "sep" : ""}">${e} vs U</th>`;
-        });
-        eds.forEach((_e, i) => {
-          h += tokLeaf(i === 0);
-        });
-        if (state.showRawTok) {
-          rawArms.forEach(() => {
-            RAW_TOK_COLS.forEach(([_ck, clab, cdesc], k) => {
-              h += `<th class="${k === 0 ? "sep" : ""}" title="${esc(cdesc)}">${esc(clab)}</th>`;
-            });
-          });
+        if (!isCollapsed(rawSecKey)) {
+          h += `<th class="sep">n</th>`;
+          ARMS_ALL.forEach((a) => { h += `<th>${a}</th>`; });
         }
-        if (state.showCompTests) {
-          eds.forEach(() => {
-            COMPS.forEach(() => {
-              h += tokLeaf(true);
-            });
+        if (!isCollapsed(cmpSecKey)) {
+          EDITORS_ALL.forEach((e, i) => {
+            h += `<th class="${i === 0 ? "sep" : ""}">${e} vs U</th>`;
           });
         }
         return h;
@@ -1928,79 +1962,49 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     function cellsForMode(scope, m) {
       const rule = pairingFor(m);
       const xOk = XFULL.has(scope);
-      let html = "";
       const raw = IX.raw.get([m, scope, rule].join("|"));
-      const rawTok = IX.rawTok.get([m, scope, rule].join("|"));
       const nVal = raw ? raw.n_U : null;
       const nTot = raw && raw.n_total != null ? raw.n_total : nVal;
-      const nTip = nVal == null
-        ? ""
-        : `thinking-${m} · ${fmtSameGroundN(nVal, nTot)} · pairing = ${rule} (prerequisites excluded)`;
-      html += `<td class="num sep"${nTip ? ` title="${esc(nTip)}"` : ""}>${nVal != null ? esc(String(nVal)) : "—"}</td>`;
+      let html = "";
 
-      html += `<td class="num"${raw ? ` title="${esc(`thinking-${m} · U: ${raw.correct_U}/${raw.n_U} · ${fmtSameGroundN(raw.n_U, nTot)} · pairing = ${rule}`)}"` : ""}>${raw ? esc(fmtPct(raw.acc_U_pct)) : "—"}</td>`;
-      eds.forEach((e) => {
-        if ((e === "X" || e === "SX") && !xOk) {
-          html += naCell(raw, false);
-          return;
-        }
-        const key = "acc_" + e + "_pct";
-        const cKey = "correct_" + e;
-        const nKey = "n_" + e;
-        const tip = raw ? `thinking-${m} · ${e}: ${raw[cKey]}/${raw[nKey]} · ${fmtSameGroundN(raw[nKey], nTot)} · pairing = ${rule}` : "";
-        html += `<td class="num"${tip ? ` title="${esc(tip)}"` : ""}>${raw ? esc(fmtPct(raw[key])) : "—"}</td>`;
-      });
-
-      eds.forEach((e, i) => {
-        if ((e === "X" || e === "SX") && !xOk) {
-          html += naCell(raw, i === 0);
-          return;
-        }
-        const row = IX.acc.get([m, scope, rule, e + " vs U"].join("|"));
-        const sep = i === 0 ? " sep" : "";
-        if (!row) {
-          html += `<td class="num${sep}">—</td>`;
-          return;
-        }
-        const n = fnum(row.p_two_sided);
-        const sig = n != null && n < 0.05;
-        const tip = `thinking-${m} · ${row.pair} · ${fmtSameGroundN(row.n, row.n_total)} · pairing = ${rule} · 2-sided exact McNemar (${e}: ${row.correct_A}/${row.n}, U: ${row.correct_B}/${row.n}; discordant +${row.discordant_A_correct_B_wrong}/-${row.discordant_A_wrong_B_correct})`;
-        html += `<td class="num${sep}${sig ? " sig" : ""}" title="${esc(tip)}"><span class="p">${esc(fmtP(n))}</span></td>`;
-      });
-
-      eds.forEach((e, i) => {
-        const sep0 = i === 0;
-        if ((e === "X" || e === "SX") && !xOk) {
-          for (let k = 0; k < 4; k++) {
-            html += naCell(raw, sep0 && k === 0);
+      if (isCollapsed(rawSecKey)) {
+        html += collapsedBodyCell("Raw accuracy", true);
+      } else {
+        const nTip = nVal == null
+          ? ""
+          : `thinking-${m} · ${fmtSameGroundN(nVal, nTot)} · pairing = ${rule} (prerequisites excluded)`;
+        html += `<td class="num sep"${nTip ? ` title="${esc(nTip)}"` : ""}>${nVal != null ? esc(String(nVal)) : "—"}</td>`;
+        ARMS_ALL.forEach((a) => {
+          if ((a === "X" || a === "SX") && !xOk) {
+            html += naCell(raw, false);
+            return;
           }
-          return;
-        }
-        const tokRow = IX.tok.get([m, scope, e + " vs U"].join("|"));
-        const thrMap = state.thrBasis === "pre_payload" ? IX.preThr : IX.thr;
-        const thrLookup = (thr) => thrMap.get([m, scope, e + " vs U", String(thr)].join("|"));
-        html += renderTokenBlockCells(tokRow, thrLookup, sep0, nVal, rule);
-      });
-
-      if (state.showRawTok) {
-        rawArms.forEach((a) => {
-          html += renderRawTokenArmCells(rawTok, raw, a, xOk, true);
+          const key = "acc_" + a + "_pct";
+          const cKey = "correct_" + a;
+          const nKey = "n_" + a;
+          const tip = raw ? `thinking-${m} · ${a}: ${raw[cKey]}/${raw[nKey]} · ${fmtSameGroundN(raw[nKey], nTot)} · pairing = ${rule}` : "";
+          html += `<td class="num"${tip ? ` title="${esc(tip)}"` : ""}>${raw ? esc(fmtPct(raw[key])) : "—"}</td>`;
         });
       }
 
-      if (state.showCompTests) {
-        eds.forEach((e) => {
-          COMPS.forEach((c) => {
-            if ((e === "X" || e === "SX") && !xOk) {
-              for (let k = 0; k < 4; k++) {
-                html += naCell(raw, k === 0);
-              }
-              return;
-            }
-            const cRow = IX.compTok.get([m, scope, e + " vs U", c.key].join("|"));
-            const cThrLookup = (thr) => IX.compThr.get([m, scope, e + " vs U", c.key, String(thr)].join("|"));
-            html += renderComponentBlockCells(cRow, cThrLookup, true, nVal, rule);
-          });
+      if (isCollapsed(cmpSecKey)) {
+        html += collapsedBodyCell("Comparison vs control", true);
+      } else {
+        EDITORS_ALL.forEach((e, i) => {
+          const sep = i === 0;
+          if ((e === "X" || e === "SX") && !xOk) {
+            html += naCell(raw, sep);
+            return;
+          }
+          const row = IX.acc.get([m, scope, rule, e + " vs U"].join("|"));
+          if (!row) {
+            html += `<td class="num${sep ? " sep" : ""}">—</td>`;
+            return;
+          }
+          const pv = fnum(row.p_two_sided);
+          const sig = pv != null && pv < 0.05;
+          const tip = `thinking-${m} · ${row.pair} · ${fmtSameGroundN(row.n, row.n_total)} · pairing = ${rule} · H0: no difference in accuracy · 2-sided exact McNemar (${e}: ${row.correct_A}/${row.n}, U: ${row.correct_B}/${row.n}; discordant +${row.discordant_A_correct_B_wrong}/-${row.discordant_A_wrong_B_correct})`;
+          html += `<td class="num${sep ? " sep" : ""}${sig ? " sig" : ""}" title="${esc(tip)}"><span class="p">${esc(fmtP(pv))}</span></td>`;
         });
       }
 
@@ -2019,17 +2023,12 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       <tr class="sub">${sectionHead()}</tr>
       <tr class="sub2">${subHeads()}</tr>`;
 
-    const compNote = `Components: Input = prompt_tokens; Reasoning = succeeded-session reasoning_tokens (0 when thinking is off); Sole out = output − reasoning; Cons. out = provider output_tokens (sole + reasoning); Total = input + cons. out.`;
-    const footTxt = isSum
-      ? `Same-ground rule: every figure pairs identical scoring case_ids within the same thinking mode (0 unfinished slots across all 3,127 cases/mode). Existing Token-save uses Total = prompt_tokens + output_tokens. ${compNote} Diagonal NA where X &lt; 100% or control sum is 0. Green: p &lt; 0.05.`
-      : (isPre
-          ? `Same-ground rule: identical scoring case_ids within each thinking mode. Total-token Thresholds default to Pre-payload (bills × Turn-0 Step-0 prompt_tokens, an input-side quantity); component Thresholds test 1 − Σcomp_editor / Σcomp_U &gt; 10% / 15% / 20%. ${compNote} Green: p &lt; 0.05.`
-          : `Same-ground rule: identical scoring case_ids within each thinking mode. Unadjusted Total tokens and component Thresholds evaluate 1 − Σeditor / ΣU against 10% / 15% / 20% + @ p=0.05. ${compNote} Green: p &lt; 0.05.`);
+    const footTxt = `Same-ground rule: every figure pairs identical scoring case_ids within the same thinking mode under the active pairing rule (Auto = all_ids on thinking-on, both_finished on thinking-off; 0 unfinished slots across all 3,127 cases/mode). Hypothesis: H0 no difference in accuracy vs control U (two-sided paired exact McNemar). Diagonal NA where X &lt; 100%. Green: p &lt; 0.05.`;
 
     return `${headHtml(esc(title), sub)}
       ${filtersHtml()}
       <div class="content"><div class="panel">
-        <div class="ph"><h2>Control comparisons</h2><span class="meta">Succeeded-run tokens · Input, Reasoning, Sole out, Cons. out, Total · X / SX numeric only on memory_kv &amp; memory_vector</span></div>
+        <div class="ph"><h2>Accuracy comparisons vs control U</h2><span class="meta">U, S, X, SX raw accuracy &amp; two-sided paired McNemar exact p-values · X / SX numeric on memory_kv &amp; memory_vector</span></div>
         <div class="pb"><table class="mx"><thead>${thead}</thead><tbody>${body}</tbody></table></div>
         <div class="pf">${footTxt}</div>
       </div></div>`;
@@ -2038,12 +2037,47 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
   function renderIndep() {
     const modes = viewModes();
     const one = modes.length === 1;
-    const title = `Independence · S × X = SX · ${one ? "thinking " + modes[0] : "side by side"}`;
-    const sub = `Only memory_kv and memory_vector (X applied on 100% of cases; all 4 arms finished 155/155). Two-sided H0: multiplicative independence on Total tokens, Accuracy, and each separated token component. Decision gate p = 0.05.`;
+    const isTok = state.indepMetric === "tokens";
+    const title = `Independence · S × X = SX · ${isTok ? "tokens" : "accuracy"} · ${one ? "thinking " + modes[0] : "side by side"}`;
+    const sub = isTok
+      ? `Only memory_kv and memory_vector (X applied on 100% of cases; all 4 arms finished 155/155). Two-sided H0: multiplicative independence S × X = SX on Total tokens and each separated token component. Decision gate p = 0.05.`
+      : `Only memory_kv and memory_vector (X applied on 100% of cases; all 4 arms finished 155/155). Two-sided H0: multiplicative independence S × X = SX on Accuracy correct counts. Decision gate p = 0.05.`;
     const sets = ["memory_kv", "memory_vector"];
-    const perMode = 9 + (state.showCompTests ? COMPS.length * 4 : 0);
 
-    function indepBlockCells(row, m, label) {
+    const sections = isTok
+      ? [
+          {
+            secKey: "indep:tok_total",
+            isTotal: true,
+            plain: "Total tokens · H0: S×X = SX",
+            titleHtml: `Total tokens · H0: S×X = SX<br><span class="hyp">log T_SX + log T_U − log T_S − log T_X = 0 (2-sided)</span>`,
+            cols: 4,
+          },
+          ...COMPS.map((c) => {
+            const meta = COMP_HYP_META[c.key];
+            return {
+              secKey: `indep:tok_${c.key}`,
+              isTotal: false,
+              comp: c,
+              plain: `${meta.short} · H0: S×X = SX`,
+              titleHtml: `${esc(meta.short)} · H0: S×X = SX<br><span class="hyp">${esc(meta.hyp)} · multiplicative (2-sided)</span>`,
+              cols: 4,
+            };
+          }),
+        ]
+      : [
+          {
+            secKey: "indep:acc",
+            isAcc: true,
+            plain: "Accuracy · H0: S×X = SX",
+            titleHtml: `Accuracy · H0: S×X = SX<br><span class="hyp">log c_SX + log c_U − log c_S − log c_X = 0 (2-sided)</span>`,
+            cols: 4,
+          },
+        ];
+
+    const perMode = 1 + sections.reduce((acc, s) => acc + (isCollapsed(s.secKey) ? 1 : s.cols), 0);
+
+    function indepTokBlockCells(row, m, label) {
       if (row && row.ratio_defined === false) {
         const tip = `NA — thinking-${m} · ${row.scope} · ${label} · ${fmtSameGroundN(row.n, row.n_total)} · reasoning sum is 0 on all 4 arms when thinking is disabled (multiplicative ratio 0/0 undefined)`;
         return naCell(null, true, tip) + naCell(null, false, tip) + naCell(null, false, tip) + naCell(null, false, tip);
@@ -2057,7 +2091,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       return `
         <td class="num sep"${tokTip ? ` title="${esc(tokTip)}"` : ""}>${row ? esc(fmtSignedPct(row.observed_SX_savings_pct, 1)) : "—"}</td>
         <td class="num"${tokTip ? ` title="${esc(tokTip)}"` : ""}>${row ? esc(fmtSignedPct(row.predicted_SX_savings_pct_if_multiplicative, 1)) : "—"}</td>
-        <td class="num ${tSig ? "sig" : ""}"${tokTip ? ` title="${esc(tokTip)}"` : ""}><span class="p">${esc(fmtP(tp))}</span></td>
+        <td class="num${tSig ? " sig" : ""}"${tokTip ? ` title="${esc(tokTip)}"` : ""}><span class="p">${esc(fmtP(tp))}</span></td>
         <td class="num"${tokTip ? ` title="${esc(tokTip)}"` : ""}>${tSig ? "reject" : (tp == null ? "—" : "retain")}</td>`;
     }
 
@@ -2065,55 +2099,61 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       const rule = pairingFor(m);
       const tok = IX.indT.get([m, scope].join("|"));
       const acc = IX.indA.get([m, scope, rule].join("|"));
-      const nVal = acc ? acc.n : (tok ? tok.n : null);
-      const nTot = acc ? acc.n_total : (tok ? tok.n_total : nVal);
-      const ap = acc ? fnum(acc.p_two_sided) : null;
-      const aSig = ap != null && ap < 0.05;
-      const nTip = nVal != null ? `thinking-${m} · U, S, X, SX · ${fmtSameGroundN(nVal, nTot)} · 4-arm paired` : "";
-      const accTip = acc
-        ? `thinking-${m} · U, S, X, SX · ${fmtSameGroundN(acc.n, acc.n_total)} · pairing = ${rule} (4-arm; U:${acc.correct_U}, S:${acc.correct_S}, X:${acc.correct_X}, SX:${acc.correct_SX}) · 2-sided case bootstrap (B=${acc.boot_draws_used}) H0: c_SX · c_U = c_S · c_X`
-        : "";
-
+      const nVal = isTok ? (tok ? tok.n : null) : (acc ? acc.n : null);
+      const nTot = isTok ? (tok ? tok.n_total : nVal) : (acc ? acc.n_total : nVal);
+      const activeRule = isTok ? "both_finished" : rule;
+      const nTip = nVal != null ? `thinking-${m} · U, S, X, SX · ${fmtSameGroundN(nVal, nTot)} · pairing = ${activeRule} (4-arm)` : "";
       let html = `<td class="num sep"${nTip ? ` title="${esc(nTip)}"` : ""}>${nVal != null ? esc(String(nVal)) : "—"}</td>`;
-      html += indepBlockCells(tok, m, "total_tokens");
-      html += `
-        <td class="num sep"${acc ? ` title="${esc(`thinking-${m} · SX: ${acc.correct_SX}/${acc.n} · ${fmtSameGroundN(acc.n, acc.n_total)} · pairing = ${rule}`)}"` : ""}>${acc ? esc(fmtPct(100 * acc.acc_SX, 1)) : "—"}</td>
-        <td class="num"${accTip ? ` title="${esc(accTip)}"` : ""}>${acc && acc.predicted_acc_SX_if_multiplicative != null ? esc(fmtPct(100 * acc.predicted_acc_SX_if_multiplicative, 1)) : "—"}</td>
-        <td class="num ${aSig ? "sig" : ""}"${accTip ? ` title="${esc(accTip)}"` : ""}><span class="p">${esc(fmtP(ap))}</span></td>
-        <td class="num"${accTip ? ` title="${esc(accTip)}"` : ""}>${aSig ? "reject" : (ap == null ? "—" : "retain")}</td>`;
 
-      if (state.showCompTests) {
-        COMPS.forEach((c) => {
-          const crow = IX.indCompT.get([m, scope, c.key].join("|"));
-          html += indepBlockCells(crow, m, `${c.key} (${c.field})`);
-        });
-      }
+      sections.forEach((s) => {
+        if (isCollapsed(s.secKey)) {
+          html += collapsedBodyCell(s.plain, true);
+          return;
+        }
+        if (s.isAcc) {
+          const ap = acc ? fnum(acc.p_two_sided) : null;
+          const aSig = ap != null && ap < 0.05;
+          const accTip = acc
+            ? `thinking-${m} · U, S, X, SX · ${fmtSameGroundN(acc.n, acc.n_total)} · pairing = ${rule} (4-arm; U:${acc.correct_U}, S:${acc.correct_S}, X:${acc.correct_X}, SX:${acc.correct_SX}) · 2-sided case bootstrap (B=${acc.boot_draws_used}) H0: c_SX · c_U = c_S · c_X`
+            : "";
+          html += `
+            <td class="num sep"${acc ? ` title="${esc(`thinking-${m} · SX: ${acc.correct_SX}/${acc.n} · ${fmtSameGroundN(acc.n, acc.n_total)} · pairing = ${rule}`)}"` : ""}>${acc ? esc(fmtPct(100 * acc.acc_SX, 1)) : "—"}</td>
+            <td class="num"${accTip ? ` title="${esc(accTip)}"` : ""}>${acc && acc.predicted_acc_SX_if_multiplicative != null ? esc(fmtPct(100 * acc.predicted_acc_SX_if_multiplicative, 1)) : "—"}</td>
+            <td class="num${aSig ? " sig" : ""}"${accTip ? ` title="${esc(accTip)}"` : ""}><span class="p">${esc(fmtP(ap))}</span></td>
+            <td class="num"${accTip ? ` title="${esc(accTip)}"` : ""}>${aSig ? "reject" : (ap == null ? "—" : "retain")}</td>`;
+        } else if (s.isTotal) {
+          html += indepTokBlockCells(tok, m, "total_tokens");
+        } else {
+          const crow = IX.indCompT.get([m, scope, s.comp.key].join("|"));
+          html += indepTokBlockCells(crow, m, `${s.comp.key} (${s.comp.field})`);
+        }
+      });
       return html;
     }
 
-    const modeHead = modes.map((m) => `<th class="sep" colspan="${perMode}">thinking-${esc(m)} · acc: ${esc(pairingFor(m))} · tok: both_finished</th>`).join("");
+    const modeHead = modes.map((m) => {
+      const rLab = isTok ? "both_finished" : pairingFor(m);
+      return `<th class="sep mode-th" colspan="${perMode}"><span class="mode-lbl">thinking-${esc(m)} · pairing: ${esc(rLab)}</span></th>`;
+    }).join("");
+
     const secHead = modes.map(() => {
-      let h = `
-        <th class="sep" rowspan="2">n</th>
-        <th class="sep" colspan="4">Token save (Total) · H0: S×X = SX<br><span class="hyp">log T_SX + log T_U − log T_S − log T_X = 0</span></th>
-        <th class="sep" colspan="4">Accuracy · H0: S×X = SX<br><span class="hyp">log c_SX + log c_U − log c_S − log c_X = 0</span></th>`;
-      if (state.showCompTests) {
-        COMPS.forEach((c) => {
-          const meta = COMP_HYP_META[c.key];
-          h += `<th class="sep" colspan="4">${esc(meta.short)} · H0: S×X = SX<br><span class="hyp">${esc(meta.hyp)} · multiplicative</span></th>`;
-        });
-      }
+      let h = `<th class="sep" rowspan="2">n</th>`;
+      sections.forEach((s) => {
+        h += secHeadCell(s.secKey, s.titleHtml, s.plain, s.cols, 2, true);
+      });
       return h;
     }).join("");
+
     const subHead = modes.map(() => {
-      let h = `
-        <th class="sep">SX save</th><th>Predicted</th><th>p two-sided</th><th>at 0.05</th>
-        <th class="sep">SX acc</th><th>Predicted</th><th>p two-sided</th><th>at 0.05</th>`;
-      if (state.showCompTests) {
-        COMPS.forEach(() => {
+      let h = "";
+      sections.forEach((s) => {
+        if (isCollapsed(s.secKey)) return;
+        if (s.isAcc) {
+          h += `<th class="sep">SX acc</th><th>Predicted</th><th>p two-sided</th><th>at 0.05</th>`;
+        } else {
           h += `<th class="sep">SX save</th><th>Predicted</th><th>p two-sided</th><th>at 0.05</th>`;
-        });
-      }
+        }
+      });
       return h;
     }).join("");
 
@@ -2124,7 +2164,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     return `${headHtml(esc(title), sub)}
       ${filtersHtml()}
       <div class="content"><div class="panel">
-        <div class="ph"><h2>Independence of S and X</h2><span class="meta">Same 155 case_ids across U, S, X, SX · bootstrap B=${esc(packet.b_boot)} · SHA-256 seed ${esc(packet.seed)}</span></div>
+        <div class="ph"><h2>Independence of S and X (${isTok ? "Tokens" : "Accuracy"})</h2><span class="meta">Same 155 case_ids across U, S, X, SX · bootstrap B=${esc(packet.b_boot)} · SHA-256 seed ${esc(packet.seed)}</span></div>
         <div class="pb"><table class="mx">
           <thead>
             <tr><th class="l" rowspan="3">Set</th>${modeHead}</tr>
@@ -2133,121 +2173,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
           </thead>
           <tbody>${body}</tbody>
         </table></div>
-        <div class="pf">Retain = p ≥ 0.05 (no evidence against multiplicative independence). Reject = p &lt; 0.05. Diagonal NA when arm component sums are 0 (thinking-off reasoning).</div>
-      </div></div>`;
-  }
-
-  function renderSvx() {
-    const modes = viewModes();
-    const one = modes.length === 1;
-    const isSum = state.tokenView === "summary";
-    const isPre = state.thrBasis === "pre_payload";
-    const title = `S vs X · ${one ? "thinking " + modes[0] : "side by side"}`;
-    const sub = isSum
-      ? `Only memory_kv and memory_vector (same thinking mode, 155 case_ids, and pairing rule). Accuracy H0: acc(S) = acc(X) (two-sided McNemar). Token-save of S relative to X on Total tokens and on Input, Reasoning, Sole output, and Consolidated output.`
-      : `Only memory_kv and memory_vector (same thinking mode, 155 case_ids, and pairing rule). Token-save of S relative to X (${isPre ? "Pre-payload bills × Step-0 prompt" : "Total tokens"} for main block; exact component totals for component blocks): H1 savings &gt; 10% / 15% / 20% and @ p=0.05.`;
-    const sets = ["memory_kv", "memory_vector"];
-    const perMode = 8 + (state.showRawTok ? 2 * RAW_TOK_COLS.length : 0) + (state.showCompTests ? COMPS.length * 4 : 0);
-
-    function cells(scope, m) {
-      const rule = pairingFor(m);
-      const acc = IX.sxAcc.get([m, scope, rule].join("|"));
-      const tok = IX.sxTok.get([m, scope].join("|"));
-      const raw = IX.raw.get([m, scope, rule].join("|"));
-      const rawTok = IX.rawTok.get([m, scope, rule].join("|"));
-      let html = "";
-      const nVal = acc ? acc.n : (raw ? raw.n_S : null);
-      const nTot = acc ? acc.n_total : (raw ? raw.n_total : nVal);
-      const sPct = acc && acc.acc_A_pct != null ? acc.acc_A_pct : (raw ? raw.acc_S_pct : null);
-      const xPct = acc && acc.acc_B_pct != null ? acc.acc_B_pct : (raw ? raw.acc_X_pct : null);
-      const nTip = nVal != null ? `thinking-${m} · S vs X · ${fmtSameGroundN(nVal, nTot)} · pairing = ${rule}` : "";
-      html += `<td class="num sep"${nTip ? ` title="${esc(nTip)}"` : ""}>${nVal != null ? esc(String(nVal)) : "—"}</td>`;
-      html += `<td class="num"${acc ? ` title="${esc(`thinking-${m} · S: ${acc.correct_A}/${acc.n} · ${fmtSameGroundN(acc.n, nTot)} · pairing = ${rule}`)}"` : ""}>${sPct != null ? esc(fmtPct(sPct)) : "—"}</td>`;
-      html += `<td class="num"${acc ? ` title="${esc(`thinking-${m} · X: ${acc.correct_B}/${acc.n} · ${fmtSameGroundN(acc.n, nTot)} · pairing = ${rule}`)}"` : ""}>${xPct != null ? esc(fmtPct(xPct)) : "—"}</td>`;
-
-      const ap = acc ? fnum(acc.p_two_sided) : null;
-      const aSig = ap != null && ap < 0.05;
-      const accTip = acc
-        ? `thinking-${m} · S vs X · ${fmtSameGroundN(acc.n, acc.n_total)} · pairing = ${rule} · 2-sided exact McNemar (S: ${acc.correct_A}/${acc.n}, X: ${acc.correct_B}/${acc.n}; discordant +${acc.discordant_A_correct_B_wrong}/-${acc.discordant_A_wrong_B_correct})`
-        : "";
-      html += `<td class="num sep${aSig ? " sig" : ""}"${accTip ? ` title="${esc(accTip)}"` : ""}><span class="p">${esc(fmtP(ap))}</span></td>`;
-
-      const sxThrMap = state.thrBasis === "pre_payload" ? IX.sxPreThr : IX.sxThr;
-      const thrLookup = (thr) => sxThrMap.get([m, scope, String(thr)].join("|"));
-      html += renderTokenBlockCells(tok, thrLookup, true, nVal, rule);
-
-      if (state.showRawTok) {
-        html += renderRawTokenArmCells(rawTok, raw, "S", true, true);
-        html += renderRawTokenArmCells(rawTok, raw, "X", true, true);
-      }
-
-      if (state.showCompTests) {
-        COMPS.forEach((c) => {
-          const cRow = IX.sxCompTok.get([m, scope, c.key].join("|"));
-          const cThrLookup = (thr) => IX.sxCompThr.get([m, scope, c.key, String(thr)].join("|"));
-          html += renderComponentBlockCells(cRow, cThrLookup, true, nVal, rule);
-        });
-      }
-
-      return html;
-    }
-
-    const modeHead = modes.map((m) => `<th class="sep" colspan="${perMode}">thinking-${esc(m)} · acc & raw tok: ${esc(pairingFor(m))} · save tests: both_finished</th>`).join("");
-    const tokHyp = isSum
-      ? `Total (in + cons. out) · 1 − ΣT_S/ΣT_X`
-      : (isPre ? `Pre-payload (bills×P0) &gt; 10/15/20%` : `1 − ΣT_S/ΣT_X · H1: &gt; 10/15/20%`);
-    const secHead = modes.map((m) => {
-      let h = `
-        <th class="sep" colspan="3">Raw accuracy<br><span class="hyp">same case_ids (${esc(pairingFor(m))})</span></th>
-        <th class="sep">Accuracy hypothesis<br><span class="hyp">H0: S = X (${esc(pairingFor(m))})</span></th>
-        <th class="sep" colspan="4">Token-save · S vs X<br><span class="hyp">${tokHyp}</span></th>`;
-      if (state.showRawTok) {
-        h += `<th class="sep" colspan="${RAW_TOK_COLS.length}">Raw token use · S<br><span class="hyp">set sum · succeeded run</span></th>`;
-        h += `<th class="sep" colspan="${RAW_TOK_COLS.length}">Raw token use · X<br><span class="hyp">set sum · succeeded run</span></th>`;
-      }
-      if (state.showCompTests) {
-        COMPS.forEach((c) => {
-          const meta = COMP_HYP_META[c.key];
-          const subHyp = isSum ? `1 − ΣS/ΣX · ${meta.hyp}` : `${meta.hyp} &gt; 10/15/20% · @0.05`;
-          h += `<th class="sep" colspan="4">${esc(meta.short)} save · S vs X<br><span class="hyp">${subHyp}</span></th>`;
-        });
-      }
-      return h;
-    }).join("");
-
-    const tokSubs = isSum
-      ? `<th class="sep">Save</th><th>Tok/case</th><th>@ p=0.05</th><th>p (&gt;0%)</th>`
-      : `<th class="sep">10%</th><th>15%</th><th>20%</th><th>@ p=0.05</th>`;
-    const subHead = modes.map(() => {
-      let h = `<th class="sep">n</th><th>S</th><th>X</th><th class="sep">p</th>${tokSubs}`;
-      if (state.showRawTok) {
-        for (let aIdx = 0; aIdx < 2; aIdx++) {
-          RAW_TOK_COLS.forEach(([_ck, clab, cdesc], k) => {
-            h += `<th class="${k === 0 ? "sep" : ""}" title="${esc(cdesc)}">${esc(clab)}</th>`;
-          });
-        }
-      }
-      if (state.showCompTests) {
-        COMPS.forEach(() => { h += tokSubs; });
-      }
-      return h;
-    }).join("");
-
-    const body = sets.map((scope) => `<tr><td class="l">${esc(scope)}</td>${modes.map((m) => cells(scope, m)).join("")}</tr>`).join("");
-
-    return `${headHtml(esc(title), sub)}
-      ${filtersHtml()}
-      <div class="content"><div class="panel">
-        <div class="ph"><h2>S vs X</h2><span class="meta">arm_A = S, arm_B = X · same 155 case_ids &amp; thinking mode</span></div>
-        <div class="pb"><table class="mx">
-          <thead>
-            <tr><th class="l" rowspan="3">Set</th>${modeHead}</tr>
-            <tr class="sub">${secHead}</tr>
-            <tr class="sub2">${subHead}</tr>
-          </thead>
-          <tbody>${body}</tbody>
-        </table></div>
-        <div class="pf">Positive token saving means S used fewer tokens than X on both-finished same case_ids. Diagonal NA where control X sum is 0 (thinking-off reasoning). Green: p &lt; 0.05.</div>
+        <div class="pf">Retain = p ≥ 0.05 (no evidence against multiplicative independence S × X = SX). Reject = p &lt; 0.05. Diagonal NA when arm component sums are 0 (thinking-off reasoning).</div>
       </div></div>`;
   }
 
@@ -2266,12 +2192,12 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
         <div class="pb"><div class="ovgrid">
           <div class="card"><div class="k">Scoring sets</div><div class="v">${sets}</div><div class="s">${totalCases.toLocaleString("en-US")} scoring cases per mode · catalog order</div></div>
           <div class="card"><div class="k">Arms</div><div class="v">U · S · X · SX</div><div class="s">Control comparisons pair identical case_ids vs U</div></div>
-          <div class="card"><div class="k">Token split</div><div class="v" style="font-size:15px">In · Reas · Sole · Cons · Total</div><div class="s">Existing save uses Total = Input + Cons. output</div></div>
+          <div class="card"><div class="k">Raw token split</div><div class="v" style="font-size:15px">In · Reas · Out (excl.) · Cons</div><div class="s">Output columns grouped; Total tested separately</div></div>
           <div class="card"><div class="k">X at 100%</div><div class="v" style="font-size:15px">${esc(xsets)}</div><div class="s">Elsewhere X / SX cells are NA</div></div>
           <div class="card"><div class="k">Thinking</div><div class="v" style="font-size:15px">${esc(modes.map((m) => "thinking-" + m).join(" · "))}</div><div class="s">On, off, or side by side</div></div>
         </div>
         <div class="methods" style="padding-top:0">
-          <p>Open <b>Results</b> for the 14-set control table: existing <b>Token-save</b> figures evaluate <b>Total = Input + Consolidated output</b> (<code>prompt_tokens + output_tokens</code>; in <b>Thresholds</b> view, default <b>Pre-payload</b> uses <code>bills × Turn-0 Step-0 prompt_tokens</code>, an input-side quantity). Collapsible <b>Raw token use</b> and <b>Component tests</b> columns separate <b>Input</b>, <b>Reasoning</b>, <b>Sole output</b> (<code>output − reasoning</code>), and <b>Consolidated output</b> (<code>output + reasoning</code>) with hypothesis tests on each.</p>
+          <p>Under <b>Results</b>, open <b>Token save</b> for succeeded-run raw token sums across <b>U, S, X, SX</b> (<b>Input</b> and grouped <b>Output</b>: <b>Reasoning</b>, <b>Out excl. reasoning</b>, and <b>Consolidated output</b>) alongside one-sided token-save hypothesis tests (<b>0%</b>, <b>10%</b>, <b>15%</b>, <b>20%</b>, and 95% lower bound <b>@ p=0.05</b>) on exact <b>Total tokens</b> and each component. Open <b>Accuracy</b> for raw accuracy across all four arms and two-sided exact paired McNemar tests vs control <b>U</b> (<code>H0: no difference in accuracy</code>). Under <b>Exploratory analysis</b>, <b>Independence</b> tests <code>H0: S × X = SX</code> on <code>memory_kv</code> and <code>memory_vector</code> with a toggle for <b>Tokens</b> and <b>Accuracy</b>.</p>
         </div>
         </div>
       </div></div>`;
@@ -2302,40 +2228,41 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     return `${headHtml("Data &amp; methods", "Same-ground pairing rule, succeeded-run token component definitions, estimators, and hypothesis tests")}
       ${filtersHtml()}
       <div class="content"><div class="panel"><div class="pb"><div class="methods">
-        <section><h2>Token definitions (Input, Reasoning, Sole output, Consolidated output, Total, Pre-payload)</h2>
+        <section><h2>Token definitions (Input, Reasoning, Output excl. reasoning, Consolidated output, Total tokens)</h2>
           <ul>
-            <li><b>Existing Token-save basis:</b> uses <b>both</b> input and output summed — exact succeeded-run <b>Total tokens</b> = <code>prompt_tokens + output_tokens</code> (= Input + Consolidated output). Reasoning tokens are already billed inside provider <code>output_tokens</code> and are never added twice.</li>
-            <li><b>Four separated raw components (succeeded run only):</b> (1) <b>Input</b> = <code>prompt_tokens</code>; (2) <b>Reasoning</b> = <code>reasoning_tokens</code> from succeeded-session bills; (3) <b>Sole output</b> = <code>output_tokens − reasoning_tokens</code> (output excluding reasoning); (4) <b>Consolidated output</b> = provider <code>output_tokens</code> (sole output + reasoning). Raw token tables show exact set sums on the paired scoring cases (following the active pairing toggle; with 0 unfinished slots, <i>all_ids</i> and <i>both_finished</i> select identical case_ids).</li>
+            <li><b>Four raw token components (succeeded run only):</b> (1) <b>Input</b> = <code>prompt_tokens</code>; (2) <b>Reasoning</b> = <code>reasoning_tokens</code> from succeeded-session bills; (3) <b>Out (excl. reas.)</b> / sole output = <code>output_tokens − reasoning_tokens</code>; (4) <b>Cons. out</b> / consolidated output = provider <code>output_tokens</code> (sole output + reasoning). On the <b>Token save</b> dashboard, each arm's raw token section displays Input followed by the three grouped Output columns (Total is omitted from raw token columns).</li>
+            <li><b>Total tokens (tested in Token-save tests &amp; Independence):</b> exact succeeded-run <code>prompt_tokens + output_tokens</code> (= Input + Consolidated output). Reasoning tokens are already billed inside provider <code>output_tokens</code> and are never added twice.</li>
             <li><b>Thinking-off reasoning null resolution:</b> every thinking-off request enforces <code>"thinking": {"type": "disabled"}</code> (verified by request SHA-256). DeepSeek omits <code>completion_tokens_details.reasoning_tokens</code> on 99.72% of succeeded-session scoring bills and reports explicit <code>0</code> on 0.28% (with 0 positive values across all 56,755 thinking-off bills and exact 0-token output difference across 33/33 identical-output sibling request pairs). Thus thinking-off reasoning is verified <code>0</code> and sole output equals consolidated output; because control reasoning sum is <code>0</code>, thinking-off reasoning saving ratios (<code>1 − 0/0</code>) are undefined and shown as diagonal <b>NA</b>.</li>
-            <li><b>Pre-payload threshold basis:</b> in <b>Thresholds</b> view on the main Token-save block, default <b>Pre-payload</b> evaluates <code>bills × Turn-0 Step-0 prompt_tokens</code> — an <b>input-side</b> quantity prior to post-Step-0 tool-return payloads — with a 1-click toggle to unadjusted <b>Total tokens</b>.</li>
           </ul>
         </section>
         <section><h2>Same-ground &amp; succeeded-run rules (enforced on every comparison)</h2>
           <ul>
-            <li>Every displayed p-value and delta compares arms under the <b>same thinking mode</b>, on the <b>exact same scoring case_ids</b>, using a <b>single pairing rule</b>. Hover any cell to inspect thinking mode, paired <i>n</i>, sums, and pairing rule.</li>
+            <li>Every displayed p-value and bound compares arms under the <b>same thinking mode</b>, on the <b>exact same scoring case_ids</b>, using a <b>single pairing rule</b>. Hover any cell to inspect thinking mode, paired <i>n</i>, sums, and pairing rule.</li>
             <li><b>Succeeded-run tokens only:</b> failed or interrupted trials are evaluation procedure, not study results. Every scored slot counts exact provider tokens strictly from the succeeded session matching the scored BFCL trajectory (zero USD weighting, zero cache-hit discounting).</li>
             <li><b>Prerequisites excluded:</b> non-scoring prerequisite chain steps (<code>*_prereq_*</code>) are excluded from all 14 sets (3,127 scoring cases per mode; 0 unfinished scoring slots across all 4 arms in both modes).</li>
           </ul>
         </section>
-        <section><h2>Comparisons &amp; NA masking</h2>
-          <p>Main table rows are the 14 scoring sets. Columns compare each editor with control <b>U</b> only (<b>X</b> and <b>SX</b> collapsed by default; <b>Raw tokens</b> and <b>Component tests</b> collapsible via header controls). Because <b>X</b> is applied on 100% of cases only on <code>memory_kv</code> and <code>memory_vector</code>, X and SX cells are masked diagonal NA on the other 12 sets, and <b>Independence</b> / <b>S vs X</b> cover those two sets only.</p>
+        <section><h2>Views, collapsible sections &amp; NA masking</h2>
+          <p>Main table rows are the 14 scoring sets, split into dedicated <b>Token save</b> and <b>Accuracy</b> dashboards under <b>Results</b>, plus <b>Independence</b> under <b>Exploratory analysis</b>. Arms <b>U, S, X, SX</b> are all shown by default, and every main column-group section has a top-right minimize icon button that collapses it to a minimum-width column with a circle-plus button to expand it back. Because <b>X</b> is applied on 100% of cases only on <code>memory_kv</code> and <code>memory_vector</code>, X and SX cells remain masked diagonal NA on the other 12 sets, and <b>Independence</b> covers those two sets only.</p>
         </section>
-        <section><h2>Accuracy</h2>
+        <section><h2>Accuracy dashboard</h2>
           <ul>
-            <li>H0: accuracy of the editor equals accuracy of U (or S equals X in <b>S vs X</b>), tested by two-sided exact paired McNemar on discordant pairs (unadjusted per-set α = 0.05).</li>
+            <li>Displays raw accuracy for <b>U, S, X, SX</b> followed by pairwise comparisons vs control <b>U</b> (<code>S vs U</code>, <code>X vs U</code>, <code>SX vs U</code>).</li>
+            <li><b>Hypothesis:</b> two-sided null hypothesis of <b>no difference in accuracy</b> between the editor and control U (<code>H0: acc_editor = acc_U</code>), tested by two-sided exact paired McNemar on discordant pairs (green for p &lt; 0.05).</li>
             <li>Default <b>Auto</b> pairing: <i>all_ids</i> on thinking-on and <i>both_finished</i> on thinking-off (identical 3,127 scoring case_ids per mode).</li>
           </ul>
         </section>
-        <section><h2>Token saving &amp; component hypothesis tests (Summary vs Thresholds)</h2>
+        <section><h2>Token save dashboard</h2>
           <ul>
-            <li>Cohort estimand on Total or on any component <i>C</i>: <code>Save = 1 − ΣC_A / ΣC_B</code> on <b>both_finished</b> paired case_ids. If <code>ΣC_B == 0</code>, the ratio is undefined and masked <b>NA</b>.</li>
-            <li><b>Summary view (default — Save | Tok/case | @ p=0.05 | p (&gt;0%)):</b> reports cohort point saving %, mean tokens saved per paired case <code>(ΣC_B − ΣC_A) / n</code>, one-sided 95% lower case-bootstrap bound (<code>@ p=0.05</code>, 5th percentile), and one-sided paired within-case sign-flip permutation p-value for <code>H1: Save &gt; 0%</code> (exact 2<sup>n</sup> flips for n ≤ 16; Monte Carlo B = ${esc(packet.b_perm)} for n &gt; 16).</li>
-            <li><b>Thresholds view (10% | 15% | 20% | @ p=0.05) &amp; Long-context dilution:</b> on <code>multi_turn_long_context</code>, S compresses Turn-0 Step-0 tool schemas identically to <code>multi_turn_base</code> and saves <b>${esc(lcOnTxt)}</b> in thinking-on and <b>${esc(lcOffTxt)}</b> in thinking-off (<b>${esc(ratioOn)}</b> and <b>${esc(ratioOff)}</b> matched <code>multi_turn_base</code> absolute savings), yet large post-Step-0 tool-return payloads inflate control totals by ${esc(inflOn)} (on) and ${esc(inflOff)} (off). Main Token-save <b>Thresholds</b> therefore defaults to <b>Pre-payload</b> (with toggle to <b>Total tokens</b>), while component <b>Thresholds</b> evaluate 10% / 15% / 20% directly on each component's exact cohort sums.</li>
+            <li>Cohort estimand on exact <b>Total tokens</b> or on any component <i>C</i> (<b>Input</b>, <b>Reasoning</b>, <b>Out excl. reas.</b>, <b>Cons. out</b>): <code>Save = 1 − ΣC_editor / ΣC_U</code> on <b>both_finished</b> paired case_ids. If <code>ΣC_U == 0</code>, the ratio is undefined and masked <b>NA</b>.</li>
+            <li><b>Five columns per test block:</b> (1) <b>0%</b> — one-sided paired within-case sign-flip permutation p-value for <code>H1: Save &gt; 0%</code> (exact 2<sup>n</sup> flips for n ≤ 16; Monte Carlo B = ${esc(packet.b_perm)} for n &gt; 16); (2–4) <b>10%</b>, <b>15%</b>, <b>20%</b> — one-sided paired case-bootstrap p-values for <code>H1: Save &gt; 10% / 15% / 20%</code> on exact tokens (green for p &lt; 0.05); (5) <b>@ p=0.05</b> — one-sided 95% lower case-bootstrap saving bound (5th percentile).</li>
+            <li><b>Long-context denominator note:</b> on <code>multi_turn_long_context</code>, S compresses Turn-0 Step-0 tool schemas identically to <code>multi_turn_base</code> and saves <b>${esc(lcOnTxt)}</b> in thinking-on and <b>${esc(lcOffTxt)}</b> in thinking-off (<b>${esc(ratioOn)}</b> and <b>${esc(ratioOff)}</b> matched <code>multi_turn_base</code> absolute savings), while large post-Step-0 tool-return payloads inflate control U exact totals by ${esc(inflOn)} (on) and ${esc(inflOff)} (off).</li>
             <li><b>Interpretation notes:</b> on <code>memory_rec_sum</code>, all 155 finished cases are retained under same-ground pairing (total tokens reflect upstream recursive-summary state carryover and multi-step loop tails alongside schema edits). Resampling uses collision-free length-prefixed SHA-256 PRNG streams (B = ${esc(packet.b_boot)}, seed = ${esc(packet.seed)}).</li>
           </ul>
         </section>
-        <section><h2>Independence (memory_kv, memory_vector)</h2>
+        <section><h2>Exploratory analysis — Independence (memory_kv, memory_vector)</h2>
           <ul>
+            <li>Includes a <b>View</b> toggle separating <b>Tokens</b> (Total tokens and each of the 4 raw components) and <b>Accuracy</b>.</li>
             <li>Tokens (Total &amp; each component <i>C</i>): H0 <code>C_SX · C_U = C_S · C_X</code> (<code>log C_SX + log C_U − log C_S − log C_X = 0</code>, multiplicative on cohort totals; NA when arm sums are 0).</li>
             <li>Accuracy: H0 <code>correct_SX · correct_U = correct_S · correct_X</code> (multiplicative on correct counts, evaluated via exact integer cross-products).</li>
             <li>Two-sided paired 4-arm case-level bootstrap (B = ${esc(packet.b_boot)}, SHA-256 seed = ${esc(packet.seed)}); decision gate p = 0.05 (MC standard error ~0.0032 near p = 0.05).</li>
@@ -2356,9 +2283,9 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     });
     let html;
     if (state.view === "overview") html = renderOverview();
-    else if (state.view === "results") html = renderResults();
+    else if (state.view === "tokens") html = renderTokens();
+    else if (state.view === "accuracy") html = renderAccuracy();
     else if (state.view === "indep") html = renderIndep();
-    else if (state.view === "svx") html = renderSvx();
     else html = renderMethods();
     main.innerHTML = html;
   }
@@ -2376,12 +2303,14 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
     const act = btn.dataset.act;
     if (act === "mode") state.mode = btn.dataset.value;
     else if (act === "pair") state.pairingMode = btn.dataset.value;
-    else if (act === "tokview") state.tokenView = btn.dataset.value;
-    else if (act === "thrbasis") state.thrBasis = btn.dataset.value;
-    else if (act === "togRawTok") state.showRawTok = !state.showRawTok;
-    else if (act === "togComp") state.showCompTests = !state.showCompTests;
-    else if (act === "expX") state.expandX = !state.expandX;
-    else if (act === "expSX") state.expandSX = !state.expandSX;
+    else if (act === "indepMetric") state.indepMetric = btn.dataset.value;
+    else if (act === "toggleSec") {
+      const sec = btn.dataset.sec;
+      if (sec) {
+        if (state.collapsed.has(sec)) state.collapsed.delete(sec);
+        else state.collapsed.add(sec);
+      }
+    }
     render();
   });
 
