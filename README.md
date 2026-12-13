@@ -12,8 +12,8 @@ All reporting results count **succeeded-run tokens only** (exact integer provide
 
 ### Dashboard
 
-- **Reporting dashboard (split `Token save` & `Accuracy` previous style, self-contained HTML):** [`reporting/dashboard.html`](reporting/dashboard.html)
-  - SHA-256: `e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2` (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))
+- **Reporting dashboard (`Token save` & `Accuracy` perspectives, self-contained HTML):** [`reporting/dashboard.html`](reporting/dashboard.html)
+  - SHA-256: `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))
   - Open directly in any browser (no local web server or network access needed).
 
 ### Documentation (Three Kinds)
@@ -23,7 +23,8 @@ All reporting results count **succeeded-run tokens only** (exact integer provide
 3. **How-to documentation** (100% offline commands and file paths to verify and reproduce the cleaned CSVs, statistical tables, and reporting dashboard with zero paid calls): [`reporting/HOW_TO_REPRODUCE.md`](reporting/HOW_TO_REPRODUCE.md)
 
 Supporting audit & cleanup records:
-- Independent split-dashboard layout & number audit (`0` mismatches across `6,728` rendered cells, `24` DOM states, and `27` collapsible sections): [`reporting/DASHBOARD_SPLIT_AUDIT.md`](reporting/DASHBOARD_SPLIT_AUDIT.md)
+- Independent dashboard perspectives & two-sided output test audit (`0` mismatches across `3,584` rendered cells, `12` DOM states, `2,884` packet checks, `65` heading tooltips, and `9` collapsible sections): [`reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`](reporting/DASHBOARD_PERSPECTIVES_AUDIT.md)
+- Prior split-dashboard layout & number audit: [`reporting/DASHBOARD_SPLIT_AUDIT.md`](reporting/DASHBOARD_SPLIT_AUDIT.md)
 - Reporting cleanup report: [`REPORTING_CLEANUP.md`](REPORTING_CLEANUP.md)
 - Independent p-value audit of prior combined snapshot (`0` mismatches across `2,342` records): [`studies/consolidated-2026-12-11/dashboards/pvalue-audit-token-split-2026-12-12/PVALUE_AUDIT.md`](studies/consolidated-2026-12-11/dashboards/pvalue-audit-token-split-2026-12-12/PVALUE_AUDIT.md)
 - Raw token component split & re-audit report: [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/REAUDIT_REPORT.md`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/REAUDIT_REPORT.md)
@@ -41,11 +42,11 @@ Supporting audit & cleanup records:
 
 ### Reusable Offline Package Entry Points
 
-- **Unified offline verification & scratch-reproduction runner:** [`reporting/reproduce_and_verify.py`](reporting/reproduce_and_verify.py) (plus independent split-dashboard auditor [`reporting/audit_dashboard_split.py`](reporting/audit_dashboard_split.py))
+- **Unified offline verification & scratch-reproduction runner:** [`reporting/reproduce_and_verify.py`](reporting/reproduce_and_verify.py) (plus independent perspectives-dashboard auditor [`reporting/audit_dashboard_perspectives.py`](reporting/audit_dashboard_perspectives.py))
   ```bash
   python3 reporting/reproduce_and_verify.py
   python3 reporting/reproduce_and_verify.py --reproduce-scratch
-  python3 reporting/audit_dashboard_split.py
+  python3 reporting/audit_dashboard_perspectives.py
   ```
 - **Succeeded-session-bound table builder & statistical test scripts:** [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/`](studies/unofficial-on-off-stat-tests-2026-12-04/scripts) (`build_case_table.py`, `stat_tests.py`, `verify_stat_tests.py`, `build_dashboard_data.py`, `make_report.py`)
 - **Retry-39 result merger & CSV patcher:** [`studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts/`](studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts) (`build_eval_out.py`, `patch_per_case_csv.py`)

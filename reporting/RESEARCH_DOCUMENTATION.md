@@ -1,7 +1,7 @@
 # Research Documentation — Controlled Tool-Description Compression Study (14-Set BFCL v4 Thinking-On & Thinking-Off)
 
 - **Settlement Status:** `official_settlement: false` (cleaned reporting package; **not** official settlement under Evaluation Protocol v1.1 and **not** a READY claim)
-- **Reporting Dashboard:** [`reporting/dashboard.html`](dashboard.html) (`SHA-256: e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2`)
+- **Reporting Dashboard:** [`reporting/dashboard.html`](dashboard.html) (`SHA-256: 6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991`)
 - **Canonical Per-Case Data:**
   - [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) (`SHA-256: 90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f`)
   - [`studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv) (`SHA-256: 0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6`)
@@ -21,9 +21,9 @@ Every scoring case in each thinking mode is evaluated under **four experimental 
 | Arm | Role | Definition | Scope of Reporting Comparisons |
 |---|---|---|---|
 | **`U`** | **Control** | Unmodified BFCL v4 tool definitions. | All `14` scoring sets (`3,127` cases/mode). |
-| **`S`** | **Single-tool editor** | Compresses each tool description independently, one tool at a time, with no cross-tool cues. | All `14` scoring sets (`S vs U` on the `Token save` and `Accuracy` dashboards, plus 4-arm `Independence` on `memory_kv` & `memory_vector`). |
+| **`S`** | **Single-tool editor** | Compresses each tool description independently, one tool at a time, with no cross-tool cues. | All `14` scoring sets (`S vs U` on the `Token save` and `Accuracy` dashboards). |
 | **`X`** | **Contrast-cue editor** | Leaves descriptions unedited except for appending at most one short disambiguating contrast cue when a lexical-neighbour trigger fires. | Evaluated across all `14` sets; columns always shown and reported numerically **only** on `memory_kv` and `memory_vector` (where `X` fires on `100%` of cases) and masked `NA` on the remaining `12` sets (`0%–2.2%` firing). |
-| **`SX`** | **Combined (`S` then `X`)** | Applies single-tool compression `S` first, then appends the same contrast cue `X`. | Evaluated across all `14` sets; columns always shown and reported numerically **only** on `memory_kv` and `memory_vector` (`SX vs U` and 4-arm `Independence`) and masked `NA` on the remaining `12` sets. |
+| **`SX`** | **Combined (`S` then `X`)** | Applies single-tool compression `S` first, then appends the same contrast cue `X`. | Evaluated across all `14` sets; columns always shown and reported numerically **only** on `memory_kv` and `memory_vector` (`SX vs U`) and masked `NA` on the remaining `12` sets. |
 
 ---
 
@@ -44,8 +44,8 @@ The benchmark catalog contains **14 scoring sets** totaling **3,127 scoring case
 | **Multi-turn** | 9. `multi_turn_miss_func` | `200` | `200 / 200` (`100%`) | `0 / 200` (`0.0%`) | Masked diagonal `NA` |
 | **Multi-turn** | 10. `multi_turn_miss_param` | `200` | `200 / 200` (`100%`) | `0 / 200` (`0.0%`) | Masked diagonal `NA` |
 | **Multi-turn** | 11. `multi_turn_long_context` | `200` | `200 / 200` (`100%`) | `0 / 200` (`0.0%`) | Masked diagonal `NA` |
-| **Agentic memory** | 12. `memory_kv` | `155` | `155 / 155` (`100%`) | **`155 / 155` (`100%`)** | **Numeric (`Token save`, `Accuracy`, `Independence`)** |
-| **Agentic memory** | 13. `memory_vector` | `155` | `155 / 155` (`100%`) | **`155 / 155` (`100%`)** | **Numeric (`Token save`, `Accuracy`, `Independence`)** |
+| **Agentic memory** | 12. `memory_kv` | `155` | `155 / 155` (`100%`) | **`155 / 155` (`100%`)** | **Numeric (`Token save`, `Accuracy`)** |
+| **Agentic memory** | 13. `memory_vector` | `155` | `155 / 155` (`100%`) | **`155 / 155` (`100%`)** | **Numeric (`Token save`, `Accuracy`)** |
 | **Agentic memory** | 14. `memory_rec_sum` | `155` | `155 / 155` (`100%`) | `0 / 155` (`0.0%`) | Masked diagonal `NA` |
 | **Total Cohort** | **All 14 scoring sets** | **`3,127` / mode** | **`3,127 / 3,127` (`100%`)** | **`338 / 3,127` (`10.8%`)** | **`2` full-X sets numeric; `12` sets `NA`** |
 
@@ -75,21 +75,22 @@ The benchmark catalog contains **14 scoring sets** totaling **3,127 scoring case
 ## 4. Hypotheses Tested
 
 1. **Accuracy vs. Control `U` (`Results → Accuracy` — `Comparison vs control`):**
-   - **Null hypothesis ($H_0$):** No difference in accuracy between editor arm $A \in \{\text{S}, \text{X}, \text{SX}\}$ and control `U` on the paired set ($P(Y_A = 1) = P(Y_U = 1)$).
-   - **Test:** Two-sided exact binomial McNemar test on discordant pairs, unadjusted $\alpha = 0.05$ (`U, S, X, SX` raw accuracy and `S vs U, X vs U, SX vs U` comparisons shown side-by-side without hiding `X` or `SX`).
-2. **Token Saving vs. Control `U` (`Results → Token save` — Raw Component Sums, Exact Total Tokens & Four Separated Components):**
+   - **Hypotheses:** $H_0$: no difference in accuracy between editor arm $A \in \{\text{S}, \text{X}, \text{SX}\}$ and control `U`; $H_1$: difference in accuracy ($P(Y_A = 1) \ne P(Y_U = 1)$).
+   - **Test:** Two-tailed exact binomial McNemar test on discordant pairs, decision level $p = 0.05$ (`U, S, X, SX` raw accuracy and `S vs U, X vs U, SX vs U` comparisons shown side-by-side without hiding `X` or `SX`; statement shown on the `Comparison vs control` heading and in its information tooltip).
+2. **Token Save & Output Token Use vs. Control `U` (`Results → Token save`):**
    - **Raw token use (`U, S, X, SX`):** Displays exact succeeded-run set sums per arm across four columns — `Input`, and visually grouped `Output` (`Reasoning`, `Out (excl. reas.)`, and `Cons. out`), omitting `Total` from raw-token columns.
-   - **Estimand:** Cohort ratio saving $\text{Save}_{A \text{ vs } U} = 1 - \sum_{i=1}^n C_{A,i} / \sum_{i=1}^n C_{U,i}$ (with per-case delta $\text{Tok/case} = (\sum_{i=1}^n C_{U,i} - \sum_{i=1}^n C_{A,i}) / n$ reported in cell tooltips and derived tables), evaluated on exact `Total tokens` (`Input + Cons. out`) and separately on `Input`, `Reasoning`, `Out (excl. reas.)`, and `Cons. out`.
-   - **Five displayed columns per test block (`0% | 10% | 15% | 20% | @ p=0.05`, no `Summary / Thresholds` toggle):**
-     - `0%`: One-sided paired within-case sign-flip permutation p-value for $H_0: \text{Save} \le 0\%$ vs. $H_1: \text{Save} > 0\%$.
-     - `10%`, `15%`, `20%`: One-sided paired case-bootstrap p-values for $H_0: \text{Save} \le \tau$ vs. $H_1: \text{Save} > \tau$ ($\tau \in \{10\%, 15\%, 20\%\}$) on exact total tokens (`threshold_basis = total_tokens`) and on each component's exact tokens (green for $p < 0.05$). *(The companion `Pre-payload` input basis $\text{bills} \times P(0,0)$ remains stored in the tidy statistical tables and data packet for diagnostic reference.)*
-     - `@ p=0.05`: One-sided 95% lower case-bootstrap confidence bound on cohort `%` saving (kept visually distinct from the four p-value columns).
-   - **Zero-control-sum `NA` rule:** On `thinking-off` `Reasoning`, $\sum \text{reasoning}_U = 0$ on every set, making $1 - 0/0$ undefined; all `thinking-off` `Reasoning` hypothesis test cells are marked `NA` with zero invented p-values.
-3. **Multiplicative Independence of `S` and `X` (`Exploratory analysis → Independence` — `memory_kv` & `memory_vector` only):**
-   - **Null hypothesis ($H_0$):** `S` and `X` compose multiplicatively in `SX`, i.e., $C_{SX} / C_U = (C_S / C_U)\cdot(C_X / C_U)$ (equivalently $C_{SX} \cdot C_U = C_S \cdot C_X$), separated in the UI by a `View` toggle for **`Tokens`** (Total tokens and each of the 4 components) and **`Accuracy`** (correct counts).
-   - **Test:** Two-sided 4-arm paired case-bootstrap test with decision gate $p = 0.05$ (`retain` vs. `reject`).
-4. **Underlying `S vs X` Packet Records (`memory_kv` & `memory_vector`):**
-   - The `S vs X` view is removed from dashboard navigation; underlying two-sided McNemar accuracy and one-sided token-save records comparing `S` against `X` remain stored in the data packet and derived statistical tables.
+   - **One unified hypothesis section per editor comparison (`S vs U`, `X vs U`, `SX vs U`), formatted like raw token use (`Input` on the left, visually grouped `Output` on the right, paired on `both_finished` identical `case_id`s at decision level $p = 0.05$):**
+     - **`Input` tokens (`5` columns on the left — `0% | 10% | 15% | 20% | @ p=0.05`, one-tailed):**
+       - Hypotheses: $H_0$: no token save; $H_1$: token save on exact `input_tokens` ($\text{Save}_{A \text{ vs } U} = 1 - \sum_{i=1}^n \text{Input}_{A,i} / \sum_{i=1}^n \text{Input}_{U,i}$).
+       - `0%`: One-tailed paired within-case sign-flip permutation p-value for $H_1: \text{Save} > 0\%$.
+       - `10%`, `15%`, `20%`: One-tailed paired case-bootstrap p-values for $H_1: \text{Save} > \tau$ ($\tau \in \{10\%, 15\%, 20\%\}$) on exact `input_tokens` (green for $p < 0.05$; zero `Pre-payload` mixing).
+       - `@ p=0.05`: One-tailed 95% lower case-bootstrap confidence bound on cohort `%` input saving.
+     - **`Output` token components (`3` visually grouped columns on the right — `Reasoning`, `Out (excl. reas.)`, `Cons. out`, two-tailed):**
+       - Hypotheses: $H_0$: token use is the same; $H_1$: token use is not the same.
+       - One two-tailed paired within-case sign-flip p-value per set for each output component (`|new_U − new_A| ≥ |ΣU − ΣA|` using the same sign-flip machinery and SHA-256 seeds extended to two sides, decision level $p = 0.05$; full table in [`DASHBOARD_PERSPECTIVES_AUDIT.md`](DASHBOARD_PERSPECTIVES_AUDIT.md)).
+       - **Zero-control-sum `NA` rule:** On `thinking-off` `Reasoning`, $\sum \text{reasoning}_U = 0$ on every set; all `thinking-off` `Reasoning` test cells are marked `NA` with zero invented p-values.
+3. **Retained Non-Displayed Packet Records (`Total tokens`, `Pre-payload`, `Independence`, and `S vs X`):**
+   - `Overview`, `Exploratory analysis → Independence`, `S vs X`, and separate `Total tokens` test blocks are not shown in dashboard navigation or views; their underlying records remain preserved in `#packet` and the derived statistical tables in `raw-data/`.
 
 ---
 
