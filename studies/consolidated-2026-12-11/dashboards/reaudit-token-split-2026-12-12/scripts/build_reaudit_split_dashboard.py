@@ -29,6 +29,7 @@ Enforces:
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import math
@@ -2394,34 +2395,41 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
 
 
 def main() -> None:
-    actual_sha = sha256_file(RAW_CSV)
+    ap = argparse.ArgumentParser(description="Build the token-split previous-style reporting dashboard.")
+    ap.add_argument("--raw-csv", type=Path, default=RAW_CSV, help="Path to per_case_accuracy_tokens.csv.")
+    ap.add_argument("--step0-csv", type=Path, default=STEP0_CSV, help="Path to per_case_step0_pre_payload_tokens.csv.")
+    ap.add_argument("--comp-csv", type=Path, default=COMP_CSV, help="Path to per_case_token_components.csv.")
+    ap.add_argument("--out-html", type=Path, default=OUT_HTML, help="Output HTML path.")
+    args = ap.parse_args()
+
+    actual_sha = sha256_file(args.raw_csv)
     if actual_sha != EXPECTED_RAW_SHA256:
         raise SystemExit(
             f"Raw CSV SHA-256 mismatch!\n  expected: {EXPECTED_RAW_SHA256}\n  actual:   {actual_sha}"
         )
-    if not STEP0_CSV.is_file():
-        raise SystemExit(f"Missing required Step-0 pre-payload CSV: {STEP0_CSV}")
-    s0_sha = sha256_file(STEP0_CSV)
+    if not args.step0_csv.is_file():
+        raise SystemExit(f"Missing required Step-0 pre-payload CSV: {args.step0_csv}")
+    s0_sha = sha256_file(args.step0_csv)
     if s0_sha != EXPECTED_STEP0_SHA256:
         raise SystemExit(
             f"Step-0 CSV SHA-256 mismatch!\n  expected: {EXPECTED_STEP0_SHA256}\n  actual:   {s0_sha}"
         )
-    if not COMP_CSV.is_file():
-        raise SystemExit(f"Missing required companion token components CSV: {COMP_CSV}")
-    comp_sha = sha256_file(COMP_CSV)
+    if not args.comp_csv.is_file():
+        raise SystemExit(f"Missing required companion token components CSV: {args.comp_csv}")
+    comp_sha = sha256_file(args.comp_csv)
 
-    df = pd.read_csv(RAW_CSV)
-    df_s0 = pd.read_csv(STEP0_CSV)
-    df_c = pd.read_csv(COMP_CSV)
+    df = pd.read_csv(args.raw_csv)
+    df_s0 = pd.read_csv(args.step0_csv)
+    df_c = pd.read_csv(args.comp_csv)
     packet = build_packet(df, df_s0, df_c, comp_sha)
     packet_json = json.dumps(packet, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     packet_json = packet_json.replace("</", "<\\/")
 
     html = HTML_TEMPLATE.replace("__PACKET_JSON__", packet_json)
-    OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
-    OUT_HTML.write_text(html, encoding="utf-8")
-    out_sha = sha256_file(OUT_HTML)
-    print(f"Wrote {OUT_HTML} ({OUT_HTML.stat().st_size:,} bytes, unique_prng_seeds={len(_USED_SEEDS)})")
+    args.out_html.parent.mkdir(parents=True, exist_ok=True)
+    args.out_html.write_text(html, encoding="utf-8")
+    out_sha = sha256_file(args.out_html)
+    print(f"Wrote {args.out_html} ({args.out_html.stat().st_size:,} bytes, unique_prng_seeds={len(_USED_SEEDS)})")
     print(f"SHA-256: {out_sha}")
 
 

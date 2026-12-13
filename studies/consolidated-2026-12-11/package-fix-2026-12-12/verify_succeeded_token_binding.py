@@ -43,12 +43,15 @@ RAW_DATA_DIR = STUDY_DIR / "raw-data"
 RETRY_SCORE_DIR = STUDY_DIR / "retry-score-2026-12-11"
 CANONICAL_CSV = RAW_DATA_DIR / "per_case_accuracy_tokens.csv"
 CANONICAL_STEP0_CSV = RAW_DATA_DIR / "per_case_step0_pre_payload_tokens.csv"
-CANONICAL_DASHBOARD = STUDY_DIR / "dashboards" / "recreated" / "dashboard.html"
+CANONICAL_COMP_CSV = RAW_DATA_DIR / "per_case_token_components.csv"
+CANONICAL_DASHBOARD = REPO_ROOT / "reporting" / "dashboard.html"
+BUILDER_DASHBOARD = STUDY_DIR / "dashboards" / "reaudit-token-split-2026-12-12" / "dashboard.html"
 CANONICAL_MANIFEST = RAW_DATA_DIR / "packet_manifest.json"
 
 EXPECTED_CLEANED_CSV_SHA256 = "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f"
 EXPECTED_STEP0_CSV_SHA256 = "0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6"
-EXPECTED_DASHBOARD_SHA256 = "36a29b82bd0a9e47198e6e23321fad32d9d196bb8dfe5a4c279d82678ca85afd"
+EXPECTED_COMP_CSV_SHA256 = "ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db"
+EXPECTED_DASHBOARD_SHA256 = "709a695e42941038601beec9c9569a4df1bd04a479b2a55fa57384dcd897be8d"
 MIXED_DELIVERED_CSV_SHA256 = "ab43ea208a0a78289936715a759e57ccde0b20971446c3344f2992ac186def2b"
 
 EXPECTED_EVAL_OUT_SHAS = {
@@ -398,13 +401,19 @@ def verify_full_rerun(rerun_dir: Path) -> dict:
 
     canonical_csv_sha = sha256_file(CANONICAL_CSV)
     canonical_step0_sha = sha256_file(CANONICAL_STEP0_CSV)
+    canonical_comp_sha = sha256_file(CANONICAL_COMP_CSV)
     canonical_dash_sha = sha256_file(CANONICAL_DASHBOARD)
+    builder_dash_sha = sha256_file(BUILDER_DASHBOARD)
     if canonical_csv_sha != EXPECTED_CLEANED_CSV_SHA256:
         raise SystemExit(f"Canonical CSV SHA changed! {canonical_csv_sha} != {EXPECTED_CLEANED_CSV_SHA256}")
     if canonical_step0_sha != EXPECTED_STEP0_CSV_SHA256:
         raise SystemExit(f"Canonical Step-0 CSV SHA changed! {canonical_step0_sha} != {EXPECTED_STEP0_CSV_SHA256}")
-    if canonical_dash_sha != EXPECTED_DASHBOARD_SHA256:
-        raise SystemExit(f"Protected dashboard.html SHA changed! {canonical_dash_sha} != {EXPECTED_DASHBOARD_SHA256}")
+    if canonical_comp_sha != EXPECTED_COMP_CSV_SHA256:
+        raise SystemExit(f"Canonical Component CSV SHA changed! {canonical_comp_sha} != {EXPECTED_COMP_CSV_SHA256}")
+    if canonical_dash_sha != EXPECTED_DASHBOARD_SHA256 or builder_dash_sha != EXPECTED_DASHBOARD_SHA256:
+        raise SystemExit(
+            f"Reporting dashboard.html SHA changed! reporting={canonical_dash_sha}, builder={builder_dash_sha}, expected={EXPECTED_DASHBOARD_SHA256}"
+        )
 
     rerun_csv_sha = sha256_file(rerun_csv)
     patch_report = json.loads((patch_out_dir / "patch_report.json").read_text(encoding="utf-8"))

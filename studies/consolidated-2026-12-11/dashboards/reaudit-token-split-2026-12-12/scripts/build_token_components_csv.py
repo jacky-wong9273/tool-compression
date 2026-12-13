@@ -18,6 +18,7 @@ Enforces official_settlement = false on every row.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import glob
 import hashlib
@@ -95,7 +96,12 @@ def load_category_results(result_root: Path, model: str, allowed_cats: set[str])
     return by_cat
 
 
-def extract_mode_components(mode: str, canonical_rows: list[dict]) -> list[dict]:
+def extract_mode_components(
+    mode: str,
+    canonical_rows: list[dict],
+    retry_dir: Path = RETRY_DIR,
+    eval_out_dir: Path | None = None,
+) -> list[dict]:
     root = PACKETS[mode]
     allowed_cats = set(CATS)
     scoring_ids = {r["case_id"] for r in canonical_rows}
@@ -104,12 +110,13 @@ def extract_mode_components(mode: str, canonical_rows: list[dict]) -> list[dict]
     if any("prereq" in cid.lower() for cid in scoring_ids):
         raise SystemExit(f"Prerequisite case_id found in canonical rows for mode={mode}")
 
+    resolved_eval_out = eval_out_dir if eval_out_dir is not None else (retry_dir / "eval-out")
     result_objs: dict[tuple[str, str], dict] = {}
     for arm in ARMS:
         model = f"deepseek-flash-thinking-{mode}-{arm}"
         per_cat = load_category_results(root / "result", model, allowed_cats)
         if mode == "off":
-            retry_res_root = RETRY_DIR / "eval-out" / "result"
+            retry_res_root = resolved_eval_out / "result"
             retry_cat = load_category_results(retry_res_root, model, allowed_cats)
             for cat, cmap in retry_cat.items():
                 per_cat[cat] = cmap
@@ -122,7 +129,7 @@ def extract_mode_components(mode: str, canonical_rows: list[dict]) -> list[dict]
 
     bill_sources: list[tuple[int, Path]] = [(0, root / "bills.jsonl")]
     if mode == "off":
-        bill_sources.append((1, RETRY_DIR / "inputs" / "retry39-live" / "bills.jsonl"))
+        bill_sources.append((1, retry_dir / "inputs" / "retry39-live" / "bills.jsonl"))
 
     bills_by_session: dict[tuple[str, str], dict[tuple[int, int], list[dict]]] = defaultdict(
         lambda: defaultdict(list)
@@ -235,14 +242,22 @@ def extract_mode_components(mode: str, canonical_rows: list[dict]) -> list[dict]
 
 
 def main() -> None:
-    raw_sha = sha256_file(RAW_CSV)
-    step0_sha = sha256_file(STEP0_CSV)
+    ap = argparse.ArgumentParser(description="Build per-case token component split CSV on succeeded-run sessions.")
+    ap.add_argument("--raw-csv", type=Path, default=RAW_CSV, help="Input canonical per_case_accuracy_tokens.csv.")
+    ap.add_argument("--step0-csv", type=Path, default=STEP0_CSV, help="Input per_case_step0_pre_payload_tokens.csv.")
+    ap.add_argument("--out-csv", type=Path, default=OUT_CSV, help="Output per_case_token_components.csv path.")
+    ap.add_argument("--retry-dir", type=Path, default=RETRY_DIR, help="Retry-score packet directory.")
+    ap.add_argument("--eval-out", type=Path, default=None, help="Optional isolated eval-out directory.")
+    args = ap.parse_args()
+
+    raw_sha = sha256_file(args.raw_csv)
+    step0_sha = sha256_file(args.step0_csv)
     if raw_sha != EXPECTED_RAW_SHA256:
         raise SystemExit(f"Canonical raw CSV SHA-256 mismatch: {raw_sha}")
     if step0_sha != EXPECTED_STEP0_SHA256:
         raise SystemExit(f"Canonical Step-0 CSV SHA-256 mismatch: {step0_sha}")
 
-    with RAW_CSV.open(encoding="utf-8", newline="") as fh:
+    with args.raw_csv.open(encoding="utf-8", newline="") as fh:
         canonical = list(csv.DictReader(fh))
     if len(canonical) != 6254:
         raise SystemExit(f"Expected 6,254 canonical rows, got {len(canonical)}")
@@ -252,7 +267,10 @@ def main() -> None:
     if len(on_canon) != 3127 or len(off_canon) != 3127:
         raise SystemExit("Expected 3,127 rows per thinking mode")
 
-    out_rows = extract_mode_components("on", on_canon) + extract_mode_components("off", off_canon)
+    out_rows = (
+        extract_mode_components("on", on_canon, retry_dir=args.retry_dir, eval_out_dir=args.eval_out)
+        + extract_mode_components("off", off_canon, retry_dir=args.retry_dir, eval_out_dir=args.eval_out)
+    )
     if [r["case_id"] for r in out_rows] != [r["case_id"] for r in canonical]:
         raise SystemExit("Row order mismatch against canonical per_case_accuracy_tokens.csv")
     if [r["thinking_mode"] for r in out_rows] != [r["thinking_mode"] for r in canonical]:
@@ -273,17 +291,17 @@ def main() -> None:
         ])
     fieldnames.append("official_settlement")
 
-    OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
-    with OUT_CSV.open("w", encoding="utf-8", newline="") as fh:
+    args.out_csv.parent.mkdir(parents=True, exist_ok=True)
+    with args.out_csv.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(out_rows)
 
     # Re-verify canonical CSVs stayed untouched
-    assert sha256_file(RAW_CSV) == EXPECTED_RAW_SHA256
-    assert sha256_file(STEP0_CSV) == EXPECTED_STEP0_SHA256
-    comp_sha = sha256_file(OUT_CSV)
-    print(f"Wrote {OUT_CSV} ({OUT_CSV.stat().st_size:,} bytes, {len(out_rows)} rows)")
+    assert sha256_file(args.raw_csv) == EXPECTED_RAW_SHA256
+    assert sha256_file(args.step0_csv) == EXPECTED_STEP0_SHA256
+    comp_sha = sha256_file(args.out_csv)
+    print(f"Wrote {args.out_csv} ({args.out_csv.stat().st_size:,} bytes, {len(out_rows)} rows)")
     print(f"SHA-256: {comp_sha}")
 
 

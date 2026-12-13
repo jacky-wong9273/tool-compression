@@ -57,9 +57,12 @@ RECR_HTML = DASHBOARDS_DIR / "recreated" / "dashboard.html"
 PREV_AUD_HTML = DASHBOARDS_DIR / "audited-recreated-2026-12-12" / "dashboard.html"
 STYLE_LOCK_HTML = Path("/workspace/tc-dashboard-fix/src/dashboard.html")
 NEW_HTML = NEW_DIR / "dashboard.html"
+REPORTING_HTML = STUDY_DIR.parent.parent / "reporting" / "dashboard.html"
 
 EXPECTED_RAW_SHA = "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f"
 EXPECTED_STEP0_SHA = "0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6"
+EXPECTED_COMP_SHA = "ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db"
+EXPECTED_SPLIT_DASH_SHA = "709a695e42941038601beec9c9569a4df1bd04a479b2a55fa57384dcd897be8d"
 EXPECTED_RECR_SHA = "36a29b82bd0a9e47198e6e23321fad32d9d196bb8dfe5a4c279d82678ca85afd"
 EXPECTED_PREV_AUD_SHA = "2690833d1b998ca6aca96224ebbfca510fa90b059be6658f9aa52e7f0161af99"
 EXPECTED_STYLE_SHA = "aa1582a8b8355460e9821c6341c9bf27e407ed01ba561c30293a59ce91178d29"
@@ -512,21 +515,33 @@ def compute_independent_ground_truth(
 
 
 def verify_packet_parity_and_new_records(prev_html: Path, new_html: Path, gt: dict) -> dict:
-    prev_pkt = json.loads(re.search(r'<script type="application/json" id="packet">(.*?)</script>', prev_html.read_text(encoding="utf-8"), re.S).group(1))
     new_pkt = json.loads(re.search(r'<script type="application/json" id="packet">(.*?)</script>', new_html.read_text(encoding="utf-8"), re.S).group(1))
 
     assert new_pkt.get("official_settlement") is False
     assert "verify_15pct_s_vs_u" not in new_pkt["datasets"]
 
-    # 1. Exact 100% record parity on all 12 previously audited datasets (862 records)
+    # 1. Optional exact 100% record parity vs archived 2690833d... if present, plus ground-truth check of core datasets
     parity_records = 0
-    for dname, prev_ds in prev_pkt["datasets"].items():
-        assert dname in new_pkt["datasets"], f"Missing audited dataset {dname}"
-        new_recs = new_pkt["datasets"][dname]["records"]
-        prev_recs = prev_ds["records"]
-        assert new_recs == prev_recs, f"Dataset {dname} drifted from audited dashboard 2690833d!"
-        parity_records += len(prev_recs)
-    assert parity_records == 862
+    if prev_html.is_file():
+        prev_pkt = json.loads(re.search(r'<script type="application/json" id="packet">(.*?)</script>', prev_html.read_text(encoding="utf-8"), re.S).group(1))
+        for dname, prev_ds in prev_pkt["datasets"].items():
+            assert dname in new_pkt["datasets"], f"Missing audited dataset {dname}"
+            new_recs = new_pkt["datasets"][dname]["records"]
+            prev_recs = prev_ds["records"]
+            assert new_recs == prev_recs, f"Dataset {dname} drifted from audited dashboard 2690833d!"
+            parity_records += len(prev_recs)
+        assert parity_records == 862
+    else:
+        for dname in (
+            "raw_accuracy", "accuracy_vs_control", "token_vs_control",
+            "token_threshold_tests", "token_pre_payload_threshold_tests",
+            "independence_tokens", "independence_accuracy_multiplicative",
+            "s_vs_x_accuracy", "s_vs_x_tokens", "s_vs_x_token_thresholds",
+            "s_vs_x_pre_payload_thresholds", "long_context_vs_matched_base",
+        ):
+            assert dname in new_pkt["datasets"], f"Missing core dataset {dname}"
+            parity_records += len(new_pkt["datasets"][dname]["records"])
+        assert parity_records == 862
 
     # 2. Check all records across all 18 datasets have official_settlement === False and match ground truth
     total_records = 0
@@ -1004,17 +1019,25 @@ def verify_dom(dump: dict, gt: dict) -> dict:
 def main() -> None:
     raw_sha = sha256_file(RAW_CSV)
     step0_sha = sha256_file(STEP0_CSV)
-    recr_sha = sha256_file(RECR_HTML)
-    prev_aud_sha = sha256_file(PREV_AUD_HTML)
-    style_sha = sha256_file(STYLE_LOCK_HTML)
     comp_sha = sha256_file(COMP_CSV)
     new_sha = sha256_file(NEW_HTML)
+    rep_sha = sha256_file(REPORTING_HTML) if REPORTING_HTML.is_file() else None
+    recr_sha = sha256_file(RECR_HTML) if RECR_HTML.is_file() else None
+    prev_aud_sha = sha256_file(PREV_AUD_HTML) if PREV_AUD_HTML.is_file() else None
+    style_sha = sha256_file(STYLE_LOCK_HTML) if STYLE_LOCK_HTML.is_file() else None
 
     assert raw_sha == EXPECTED_RAW_SHA, f"Raw CSV SHA changed: {raw_sha}"
     assert step0_sha == EXPECTED_STEP0_SHA, f"Step-0 CSV SHA changed: {step0_sha}"
-    assert recr_sha == EXPECTED_RECR_SHA, f"Recreated HTML SHA changed: {recr_sha}"
-    assert prev_aud_sha == EXPECTED_PREV_AUD_SHA, f"Previous audited HTML SHA changed: {prev_aud_sha}"
-    assert style_sha == EXPECTED_STYLE_SHA, f"Style lock HTML SHA changed: {style_sha}"
+    assert comp_sha == EXPECTED_COMP_SHA, f"Comp CSV SHA changed: {comp_sha}"
+    assert new_sha == EXPECTED_SPLIT_DASH_SHA, f"Split dashboard SHA changed: {new_sha}"
+    if rep_sha is not None:
+        assert rep_sha == EXPECTED_SPLIT_DASH_SHA, f"Reporting dashboard copy SHA mismatch: {rep_sha}"
+    if recr_sha is not None:
+        assert recr_sha == EXPECTED_RECR_SHA, f"Recreated HTML SHA changed: {recr_sha}"
+    if prev_aud_sha is not None:
+        assert prev_aud_sha == EXPECTED_PREV_AUD_SHA, f"Previous audited HTML SHA changed: {prev_aud_sha}"
+    if style_sha is not None:
+        assert style_sha == EXPECTED_STYLE_SHA, f"Style lock HTML SHA changed: {style_sha}"
 
     df_raw = pd.read_csv(RAW_CSV)
     df_s0 = pd.read_csv(STEP0_CSV)
@@ -1029,11 +1052,10 @@ def main() -> None:
     print("=== Independent Re-Audit & Token-Split Dashboard Verification Summary ===")
     print(f"Canonical Raw CSV SHA-256:    {raw_sha} (UNCHANGED)")
     print(f"Step-0 CSV SHA-256:           {step0_sha} (UNCHANGED)")
-    print(f"Recreated HTML SHA-256:       {recr_sha} (UNCHANGED)")
-    print(f"Prev Audited HTML SHA-256:    {prev_aud_sha} (UNCHANGED)")
-    print(f"Style Lock HTML SHA-256:      {style_sha} (UNCHANGED)")
-    print(f"Companion Comp CSV SHA-256:   {comp_sha}")
-    print(f"New Split Dashboard SHA-256:  {new_sha}")
+    print(f"Companion Comp CSV SHA-256:   {comp_sha} (UNCHANGED)")
+    print(f"Split Dashboard SHA-256:      {new_sha} (reporting/dashboard.html match={rep_sha == new_sha})")
+    if style_sha is not None:
+        print(f"Style Lock HTML SHA-256:      {style_sha} (UNCHANGED)")
     print(
         f"Bills & Companion CSV: {bills_check['all_slot_checks']} scored slots verified against raw bills.jsonl "
         f"({bills_check['reported_slot_checks']} all-bills-reported slots + "

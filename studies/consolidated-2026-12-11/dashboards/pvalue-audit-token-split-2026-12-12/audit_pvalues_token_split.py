@@ -35,8 +35,10 @@ import pandas as pd
 SCRIPT_DIR = Path(__file__).resolve().parent
 DASHBOARDS_DIR = SCRIPT_DIR.parent
 STUDY_DIR = DASHBOARDS_DIR.parent
+REPO_ROOT = STUDY_DIR.parent.parent
 
 TARGET_HTML = DASHBOARDS_DIR / "reaudit-token-split-2026-12-12" / "dashboard.html"
+REPORTING_HTML = REPO_ROOT / "reporting" / "dashboard.html"
 REAUDIT_REPORT_MD = DASHBOARDS_DIR / "reaudit-token-split-2026-12-12" / "REAUDIT_REPORT.md"
 PREV_AUDITED_HTML = DASHBOARDS_DIR / "audited-recreated-2026-12-12" / "dashboard.html"
 
@@ -65,9 +67,9 @@ PROTECTED_HASHES: dict[str, tuple[Path, str]] = {
         COMP_TOK_CSV,
         "ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db",
     ),
-    "previous_audited_dashboard_html": (
-        PREV_AUDITED_HTML,
-        "2690833d1b998ca6aca96224ebbfca510fa90b059be6658f9aa52e7f0161af99",
+    "reporting_dashboard_html": (
+        REPORTING_HTML,
+        "709a695e42941038601beec9c9569a4df1bd04a479b2a55fa57384dcd897be8d",
     ),
 }
 
@@ -643,25 +645,26 @@ def audit_packet_and_recompute(
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """Extract #packet from target dashboard, independently recompute all tests, and audit every family."""
     target_text = TARGET_HTML.read_text(encoding="utf-8")
-    prev_text = PREV_AUDITED_HTML.read_text(encoding="utf-8")
-
     m_new = re.search(r'<script type="application/json" id="packet">(.*?)</script>', target_text, re.S)
-    m_prev = re.search(r'<script type="application/json" id="packet">(.*?)</script>', prev_text, re.S)
-    assert m_new and m_prev
+    assert m_new
     pkt = json.loads(m_new.group(1))
-    prev_pkt = json.loads(m_prev.group(1))
 
     assert pkt.get("official_settlement") is False
     for dname, dval in pkt["datasets"].items():
         for rec in dval["records"]:
             assert rec.get("official_settlement") is False, f"official_settlement != False in {dname}"
 
-    # Check 100% parity of all 12 pre-existing datasets (862 records) with 2690833d...
-    prior_parity_count = 0
-    for dname, prev_ds in prev_pkt["datasets"].items():
-        assert pkt["datasets"][dname]["records"] == prev_ds["records"], f"Drift vs 2690833d in {dname}"
-        prior_parity_count += len(prev_ds["records"])
-    assert prior_parity_count == 862
+    prior_parity_count: int | None = None
+    if PREV_AUDITED_HTML.is_file():
+        prev_text = PREV_AUDITED_HTML.read_text(encoding="utf-8")
+        m_prev = re.search(r'<script type="application/json" id="packet">(.*?)</script>', prev_text, re.S)
+        assert m_prev
+        prev_pkt = json.loads(m_prev.group(1))
+        prior_parity_count = 0
+        for dname, prev_ds in prev_pkt["datasets"].items():
+            assert pkt["datasets"][dname]["records"] == prev_ds["records"], f"Drift vs 2690833d in {dname}"
+            prior_parity_count += len(prev_ds["records"])
+        assert prior_parity_count == 862
 
     seed_registry: dict[int, tuple[object, ...]] = {}
     gt: dict[str, dict[Any, Any]] = defaultdict(dict)

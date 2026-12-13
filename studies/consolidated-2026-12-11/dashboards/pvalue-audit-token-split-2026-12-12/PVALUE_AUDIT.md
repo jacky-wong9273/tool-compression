@@ -8,6 +8,7 @@
 - **Independent Audit Script:** `studies/consolidated-2026-12-11/dashboards/pvalue-audit-token-split-2026-12-12/audit_pvalues_token_split.py`
 - **Settlement Status:** `official_settlement: false` everywhere (unofficial consolidation; **not** official and **not** READY)
 - **Git & Execution Governance:** Strictly offline (`0` provider/API calls; `0` evaluation flies started, stopped, or resumed; `0` API keys read or printed). Local commit only; **nothing pushed, nothing merged, no PR opened, `pr_open.sh` not run**; `remote.origin.pushurl` kept as `disabled://no-push-jacky-forbid`; `main` unchanged at `d6be1969a114c460a09f2d8a9d8f9cc6a868b046`.
+- **2026-12-13 Reporting-Cleanup Note:** The two report-only prose typos noted in §1(2) below (`b_used = 7,499` and stored `Pre-payload` sums in `REAUDIT_REPORT.md`) were corrected in `REAUDIT_REPORT.md` during the `2026-12-13` reporting cleanup without touching `dashboard.html` (`709a695e…`, mirrored byte-for-byte at `reporting/dashboard.html`). Superseded `audited-recreated-2026-12-12/dashboard.html` (`2690833d…`) was removed from the reporting tree (archived on `agy/carbon-dashboard-audit-recovered-2026-12-12`).
 
 ---
 

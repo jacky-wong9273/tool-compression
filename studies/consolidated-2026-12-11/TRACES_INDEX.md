@@ -1,63 +1,31 @@
-# Traces and data index — tool-compression (2026-12-11)
+# Traces and Run-Output Index — tool-compression (`2026-12-13`)
 
-`official_settlement`: false. Paths only; no credentials.
+`official_settlement`: **false**. Paths and SHA-256 digests only; no credentials; not official and not READY.
 
-## Canonical raw per-case data
+## 1. Canonical in-repository reporting results & dashboard
 
 | Role | Path | SHA-256 |
 |------|------|---------|
-| Recovered succeeded-run per-case CSV (reporting branch) | `studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv` | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` |
-| Step-0 pre-payload companion CSV | `studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv` | `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6` |
-| Rebuilt previous-style dashboard | `studies/consolidated-2026-12-11/dashboards/recreated/dashboard.html` | `36a29b82bd0a9e47198e6e23321fad32d9d196bb8dfe5a4c279d82678ca85afd` |
-| Pre-recovery & pre-retry mixed-token archive | Local reference-only branch `agy/reference-mixed-token-intermediaries-2026-12-12` | `ab43ea20…`, `6ec92559…`, `6cd4b9fb…`, `40af98cf…` |
+| Reporting dashboard (stable reporting copy, token-split previous style) | `reporting/dashboard.html` | `709a695e42941038601beec9c9569a4df1bd04a479b2a55fa57384dcd897be8d` |
+| Reporting dashboard (builder output location, byte-identical) | `studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html` | `709a695e42941038601beec9c9569a4df1bd04a479b2a55fa57384dcd897be8d` |
+| Canonical recovered per-case accuracy & tokens CSV (`6,254` rows, `0` unfinished slots) | `studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv` | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` |
+| Step-0 pre-payload companion CSV (`bills × P(0,0)`) | `studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv` | `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6` |
+| Per-case token component split CSV (`Input`, `Reasoning`, `Sole output`, `Consolidated output`, `Total`) | `studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv` | `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db` |
+| Selective retry-39 raw inputs & offline BFCL scored outputs | `studies/consolidated-2026-12-11/retry-score-2026-12-11/{inputs,eval-out}/` | See `retry-score-2026-12-11/refs/EXPECTED_HASHES.txt` |
 
-## Dashboards
+## 2. External read-only full-set run outputs on `/home/box/cos/` (indexed by path; not duplicated in git)
 
-| Role | Path | Notes |
-|------|------|-------|
-| Preferred previous style | `/workspace/tc-dashboard-fix/src/dashboard.html` | SHA `aa1582a8…178d29` |
-| Earlier revision | `/workspace/tc-dashboard-revision/dashboard.html` | reference |
-| Special-analysis chapter layout | `/workspace/tc-special-analysis/dashboard.html` | **not** preferred |
+`/workspace` is ~89% full, so the large baseline `bills.jsonl`, `attempts.jsonl`, and full 14-set `result/` + `score/` trees remain in their read-only host locations and are read directly by the offline builders and verifiers:
 
-## Unfinished / retry prep
+| Role | Read-only Path | Notes |
+|------|----------------|-------|
+| Thinking-on full-set packet (`65,054` bills) | `/home/box/cos/unofficial-full-set-thinking-on-2026-12-04-0830/thinking-on/` | `bills.jsonl`, `attempts.jsonl`, `result/**`, `score/**` |
+| Thinking-off baseline full-set packet (`56,548` bills) | `/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/` | `bills.jsonl`, `attempts.jsonl`, `result/**`, `score/**` |
+| Canonical 14-set study catalog (`plan.json`) | `/home/box/cos/thinking-on-evaluate-tree-885daded-2026-12-04/studies/clean-start-usx/full/plan.json` | 14 scoring sets (`3,127` scoring IDs/mode; prerequisites excluded) |
+| Offline BFCL evaluator code & Python environment (optional re-score) | `/home/box/cos/thinking-on-evaluate-tree-885daded-2026-12-04/src` + `/home/box/cos/clean-start-usx-validation-2026-11-25/evaluator-env/bin/python` | Used with `--bfcl-root /workspace/tool-compression-flash-2026-11-17/gorilla` and `HF_HUB_OFFLINE=1` |
 
-| Role | Path |
-|------|------|
-| Inventory | `/workspace/tc-unfinished-completion/INVENTORY.md` |
-| CSV unfinished JSON | `/workspace/tc-unfinished-completion/csv_unfinished_slots.json` |
-| Missing slots list | `/workspace/tc-unfinished-completion/missing_slots.txt` |
-| Retry prep note | `/workspace/tc-unfinished-completion/RETRY_PREP.md` |
-| Prepare report | `/workspace/tc-unfinished-completion/prepare_report.json` |
+## 3. Historicalarchive & external machine boundaries (not for reporting presentation)
 
-## IT-191 live outs (Windows; large sidecars not copied to box)
-
-| Role | Path |
-|------|------|
-| Thinking-off finished | `C:\Users\jackywong\Projects\tool-compression-runs\live-53204afc-it191-2` |
-| Retry-39 staging | `C:\Users\jackywong\Projects\tool-compression-runs\live-53204afc-it191-2-retry39` |
-| Retry-39 live | `...\live-53204afc-it191-2-retry39-live` (**absent**) |
-| Retry scripts | `C:\Users\jackywong\Projects\tool-compression-runs\retry-skipped-39\` |
-| Thinking-on finished | `C:\Users\jackywong\Projects\tool-compression\runs\thinking-on-20261130` |
-| Runner source (read-only for prep) | `C:\Users\jackywong\Projects\tool-compression-53204afc` |
-| Dirty checkout (do not reset/commit) | `C:\Users\jackywong\Projects\tool-compression` (`cursor/thinking-on-full-fly-d769`) |
-
-Sidecar census thinking-off: U 3200 finished / 38 skipped; S/X 3238/0; SX 3237/1; total 12913 finished + 39 skipped.
-
-## Carbon long-context
-
-| Role | Path |
-|------|------|
-| Review | `/workspace/tc-long-context-carbon/REVIEW.md` |
-| Tables | `/workspace/tc-long-context-carbon/tables/` |
-
-## Box fly-status snapshots (small; copied into consolidated packet)
-
-- `/workspace/it191-fly-status-2155/`
-- `/workspace/full-fly-status-20261201/` (scripts/json only; zip not required for git)
-- `/workspace/fly-resume-1814/`, `/workspace/fly-watch-1833/`, `/workspace/full-set-fly-2026-11-27/` (status notes)
-
-## Intentionally not committed
-
-- API keys, `.env`, credentials  
-- Full IT-191 `model_outputs/` trees (remain on IT-191; indexed above)  
-- RDigital / Glint / gogojudy / learningib trees (hard wall)
+- **Pre-retry, mixed-token, and rejected-additive intermediaries:** Removed from this reporting branch and preserved exclusively on local reference-only branch `agy/reference-mixed-token-intermediaries-2026-12-12` (commit `4a656a2bf59988596b14cc02b659f17e303b4b51`; **not** for reporting presentation).
+- **Superseded pre-token-split dashboards:** Preserved on local history branches (`agy/carbon-dashboard-audit-recovered-2026-12-12`); removed from this reporting branch so only the audited token-split dashboard (`709a695e…`) is present.
+- **Intentionally never committed:** API keys, `.env`, credentials, and large raw `model_outputs/` response sidecar trees.
