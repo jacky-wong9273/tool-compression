@@ -2,10 +2,10 @@
 
 - **Audit Date:** `2026-12-12`
 - **Auditor:** Gemini 4 Carbon (High)
-- **Worktree:** `/workspace/worktrees/personal/tool-compression/carbon-reaudit-raw-io-tokens-2026-12-12`
 - **Branch:** `agy/carbon-reaudit-raw-io-tokens-2026-12-12` (base `5ddb375c7d28438f7b0902daa66debfdc9766d50`)
 - **Settlement Status:** `official_settlement: false` everywhere (unofficial consolidation; **not** official and **not** READY)
 - **Execution & Git Governance:** Strictly offline (`0` live API/provider calls; `0` evaluation flies started, stopped, or resumed; `0` API keys read or printed). Local commit only on `agy/carbon-reaudit-raw-io-tokens-2026-12-12`; **nothing pushed, nothing merged, no PR opened, `pr_open.sh` not run** (`remote.origin.pushurl = disabled://no-push-jacky-forbid`; `main` unchanged at `d6be1969a114c460a09f2d8a9d8f9cc6a868b046`).
+- **2026-12-13 Reporting-Tip Note:** While all raw bill counts (`121,809` bills across `25,016` scored slots), forensic `thinking-off` `reasoning_tokens: null -> 0` proofs (§3), and `per_case_token_components.csv` (`ba5d3fc2…`) component tables (§5–§7) below remain unchanged, `studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html` and `reporting/dashboard.html` have since been updated to the final perspectives reporting layout (`SHA-256: ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7`; `Overview`, `Independence`, `S vs X`, and `All cases` summary rows omitted from UI; set `(n = N)` labels and `n < 30` graying applied; see `reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`).
 
 ---
 

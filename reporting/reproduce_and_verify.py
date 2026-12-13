@@ -63,6 +63,10 @@ FORBIDDEN_ARTIFACT_SHAS = {
     "40af98cf233a9955b3b267ce24b89a5e90b214f263a625198151afd8199f7e04": "Rejected additive-retry CSV",
     "36a29b82bd0a9e47198e6e23321fad32d9d196bb8dfe5a4c279d82678ca85afd": "Superseded pre-reaudit dashboard",
     "2690833d1b998ca6aca96224ebbfca510fa90b059be6658f9aa52e7f0161af99": "Superseded pre-token-split dashboard",
+    "709a695e42941038601beec9c9569a4df1bd04a479b2a55fa57384dcd897be8d": "Superseded 12 Dec combined token-split dashboard",
+    "e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2": "Superseded intermediate split dashboard with Overview/Independence",
+    "7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179": "Superseded temporary summary-row dashboard",
+    "6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991": "Superseded pre-set-n-labels perspectives dashboard",
 }
 
 EXPECTED_FOUR_SLOTS = {
@@ -105,10 +109,12 @@ def verify_committed_artifacts() -> dict:
     assert checks["reporting/dashboard.html"] == EXPECTED_SHAS["dashboard.html"]
     assert checks["builder/dashboard.html"] == EXPECTED_SHAS["dashboard.html"]
 
-    # Scan entire repository for any forbidden mixed/pre-retry/superseded artifact content hashes
+    # Scan entire repository for any forbidden mixed/pre-retry/superseded artifact content hashes or leftover prompts
     for p in sorted(REPO_ROOT.rglob("*")):
         if not p.is_file() or ".git" in p.parts:
             continue
+        if p.name.endswith("_PROMPT.md"):
+            raise SystemExit(f"Leftover launcher prompt file found at {p.relative_to(REPO_ROOT)}")
         digest = sha256_file(p)
         if digest in FORBIDDEN_ARTIFACT_SHAS:
             raise SystemExit(

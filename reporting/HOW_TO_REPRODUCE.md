@@ -1,60 +1,104 @@
-# How-To Documentation — Offline Reproduction & Verification Guide
+# How to Reproduce the Reported Results From Source Code and Results Folders
 
-- **Settlement Status:** `official_settlement: false` (reporting package; **not** official settlement and **not** READY)
-- **Execution Mode:** **100% offline.** Every command below runs locally without API keys, without network access, without starting or resuming any evaluation fly, and without making any paid provider call.
+- **Settlement Status:** `official_settlement: false` across all datasets, scripts, reports, and dashboards (reporting-readiness package; **not** official settlement under Evaluation Protocol v1.1 and **not** a READY claim).
+- **Execution Mode:** **100% offline.** Every command below executes locally without API keys, without network access, without starting or resuming any evaluation fly, and without making any paid provider call.
+- **Path Convention:** All repository paths below are **repository-relative** (run commands from the repository root).
 
 ---
 
-## 1. Stable Reporting Paths & Expected SHA-256 Digests
+## 1. Source-Code Paths (Reusable Evaluation, Scoring, Statistical & Dashboard Package)
 
-| Artifact | Path | Expected SHA-256 |
+| Stage | Repository-Relative Source-Code Path | Role |
 |---|---|---|
-| **Reporting dashboard** *(self-contained HTML; open directly in browser)* | [`reporting/dashboard.html`](dashboard.html) *(and [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))* | `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7` |
-| **Canonical per-case accuracy & succeeded-run tokens CSV** (`6,254` rows, `0` unfinished) | [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` |
-| **Step-0 pre-payload companion CSV** (`bills × P(0,0)`) | [`studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv) | `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6` |
-| **Per-case token component split CSV** (`Input`, `Reasoning`, `Sole out`, `Cons. out`, `Total`) | [`studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv) | `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db` |
-| **Retry-39 inputs & offline-scored BFCL outputs** | [`studies/consolidated-2026-12-11/retry-score-2026-12-11/`](../studies/consolidated-2026-12-11/retry-score-2026-12-11) | See [`refs/EXPECTED_HASHES.txt`](../studies/consolidated-2026-12-11/retry-score-2026-12-11/refs/EXPECTED_HASHES.txt) |
-
-### Read-Only Host Inputs Indexed by Path (Not Duplicated in Git)
-
-The full-set baseline `bills.jsonl`, `attempts.jsonl`, and BFCL `result/` + `score/` directories live in read-only host storage (indexed in [`studies/consolidated-2026-12-11/TRACES_INDEX.md`](../studies/consolidated-2026-12-11/TRACES_INDEX.md)):
-
-- Thinking-on baseline (`65,054` bills): `/home/box/cos/unofficial-full-set-thinking-on-2026-12-04-0830/thinking-on/`
-- Thinking-off baseline (`56,548` bills): `/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/`
-- Canonical 14-set study plan (`plan.json`): `/home/box/cos/thinking-on-evaluate-tree-885daded-2026-12-04/studies/clean-start-usx/full/plan.json`
+| **Unified runner** | [`reporting/reproduce_and_verify.py`](reproduce_and_verify.py) | Verifies committed SHA-256 digests, `0` unfinished slots across `6,254` rows (`25,016` slots), the `4` multi-session `thinking-off` succeeded-run slots, token component additivity, `official_settlement == false`, absence of mixed/superseded artifacts, and (`--reproduce-scratch`) rebuilds all CSVs, statistical tables, and `dashboard.html` byte-for-byte in an isolated temporary directory. |
+| **Retry-39 result merger** | [`studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts/build_eval_out.py`](../studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts/build_eval_out.py) | Verifies input SHA-256 digests, rejects duplicate or `*_prereq_*` IDs, and merges baseline `thinking-off` + `retry39-live` BFCL result files in `plan.json` catalog order (`125 + 30 = 155` for `U \| memory_rec_sum`; `199 + 1 = 200` for `SX \| multi_turn_miss_func`). |
+| **Retry-39 CSV patcher** | [`studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts/patch_per_case_csv.py`](../studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts/patch_per_case_csv.py) | Rebuilds `per_case_accuracy_tokens.csv` and dynamically validates `patch_report.json` metrics against offline-scored `eval-out/`. |
+| **Per-case & Step-0 table builder** | [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_case_table.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_case_table.py) | Fail-closed succeeded-session binder matching `bills.jsonl` `(prompt_tokens, output_tokens)` step-for-step against `BFCL_v4_<category>_result.json`; writes `per_case_accuracy_tokens.csv` and `per_case_step0_pre_payload_tokens.csv` (`0` failed-trial tokens, `0` prerequisites, `0` USD/cache adjustments). |
+| **Token component extractor** | [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_token_components_csv.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_token_components_csv.py) | Extracts `input_tokens`, `reasoning_tokens`, `sole_output_tokens`, `consolidated_output_tokens`, `total_tokens`, and `reasoning_field_status` from succeeded sessions into `per_case_token_components.csv`. |
+| **Statistical test engine** | [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/stat_tests.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/stat_tests.py) | Computes paired exact McNemar accuracy tests, one-sided sign-flip permutation and case-bootstrap token-save tests, 4-arm multiplicative independence tests, and X-fire strata tables (`SEED = 20261204`, `B = 10,000`, length-prefixed SHA-256 PRNG seeding). |
+| **25,016-slot ledger verifier** | [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/verify_stat_tests.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/verify_stat_tests.py) | Independently recomputes all `25,016` scoring slots directly from raw `bills.jsonl` and BFCL `*_result.json` / `*_score.json` files and checks consistency across the per-case and statistical CSVs. |
+| **JSON & Markdown table builders** | [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_dashboard_data.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_dashboard_data.py), [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/make_report.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/make_report.py) | Build tidy `dashboard_data.json` and Markdown summary tables from `--data-dir`. |
+| **Reporting dashboard builder** | [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py) | Deterministically computes all `19` `#packet` datasets (`2,594` records, `766` unique length-prefixed SHA-256 PRNG seeds) and writes the self-contained perspectives HTML dashboard (`Results`: `Token save`, `Accuracy`; `Reference`: `Data & methods`). |
+| **Independent auditors & regression tests** | [`reporting/audit_dashboard_perspectives.py`](audit_dashboard_perspectives.py), [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/verify_reaudit_split_dashboard.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/verify_reaudit_split_dashboard.py), [`studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py`](../studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py) | Independent raw-bill, `#packet`, and headless-Chrome DOM auditors (`12` interactive table states, `3,584` rendered data cells, `65` heading tooltips, `9` collapsible sections, set `n` labels and `n < 30` graying, absence of `Overview`, `Independence`, and `All cases` summary rows) plus `7` negative-injection token-binding regression unit tests. |
+| **Protocol v1.1 scaffold** | [`src/tool_compression/`](../src/tool_compression) | Unpaid Evaluation Protocol v1.1 & Week 1 compression, grouping, suffix-inspection, and manifest CLI (`python3 -m tool_compression`). |
 
 ---
 
-## 2. Quick-Start: One-Command Offline Verification & Scratch Reproduction
+## 2. Results Folders & Canonical Artifacts
 
-From the repository root:
+### 2.1 In-Repository Results & Dashboard Folders (Repository-Relative)
+
+| Folder / File Path | Contents & Role | Expected SHA-256 / Reference |
+|---|---|---|
+| [`reporting/dashboard.html`](dashboard.html) | Self-contained perspectives reporting dashboard (`14` scoring-set rows with `(n = N)` labels, `n < 30` rows grayed out, no `All cases` summary row, no `Overview` or `Independence` views; open directly in any browser) | `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7` |
+| [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html) | Builder-location copy of the reporting dashboard (byte-for-byte identical to `reporting/dashboard.html`) | `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7` |
+| [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) | Canonical per-case accuracy & succeeded-run tokens CSV (`6,254` rows × `42` cols; `25,016` scoring slots; `0` unfinished; `0` prerequisites) | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` |
+| [`studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv) | Canonical Turn-0 Step-0 pre-payload companion CSV (`6,254` rows × `16` cols; `bills × P(0,0)`) | `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6` |
+| [`studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv) | Canonical per-case token component split CSV (`6,254` rows × `40` cols; `Input`, `Reasoning`, `Sole output`, `Consolidated output`, `Total`) | `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db` |
+| [`studies/consolidated-2026-12-11/raw-data/`](../studies/consolidated-2026-12-11/raw-data) | Derived tidy statistical test CSVs (`9` tables), `dashboard_data.json`, `verify_result.json`, and `packet_manifest.json` | Listed in [`studies/consolidated-2026-12-11/raw-data/packet_manifest.json`](../studies/consolidated-2026-12-11/raw-data/packet_manifest.json) (and Step 4 below) |
+| [`studies/consolidated-2026-12-11/retry-score-2026-12-11/inputs/`](../studies/consolidated-2026-12-11/retry-score-2026-12-11/inputs) | Staged `baseline-thinking-off-result/` (`125` `U \| memory_rec_sum` + `199` `SX \| multi_turn_miss_func`) and `retry39-live/` (`207` bills, `30 + 1` completed scoring results) | Verified against [`studies/consolidated-2026-12-11/retry-score-2026-12-11/refs/EXPECTED_HASHES.txt`](../studies/consolidated-2026-12-11/retry-score-2026-12-11/refs/EXPECTED_HASHES.txt) |
+| [`studies/consolidated-2026-12-11/retry-score-2026-12-11/eval-out/`](../studies/consolidated-2026-12-11/retry-score-2026-12-11/eval-out) | Merged `result/` and offline-scored BFCL `score/` JSON files + `evaluate_summary.json` (`ok: true`, `official_settlement: false`) | Documented in [`studies/consolidated-2026-12-11/retry-score-2026-12-11/OUTPUTS.md`](../studies/consolidated-2026-12-11/retry-score-2026-12-11/OUTPUTS.md) (and Step 1 below) |
+| [`studies/consolidated-2026-12-11/retry-score-2026-12-11/outputs/`](../studies/consolidated-2026-12-11/retry-score-2026-12-11/outputs) | Retry-patch verification ledger (`patch_report.json`) and byte-identical `per_case_accuracy_tokens.csv` copy | `per_case_accuracy_tokens.csv`: `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` |
+| [`studies/consolidated-2026-12-11/package-fix-2026-12-12/`](../studies/consolidated-2026-12-11/package-fix-2026-12-12) | Offline rerun verification outputs (`package_fix_verification.json`, `verify_stat_tests_rerun.json`) checked by `verify_succeeded_token_binding.py --verify-rerun` | Documented in [`studies/consolidated-2026-12-11/package-fix-2026-12-12/PACKAGE_FIX_REPORT.md`](../studies/consolidated-2026-12-11/package-fix-2026-12-12/PACKAGE_FIX_REPORT.md) |
+
+### 2.2 External Read-Only Full-Set Run-Output Folders Indexed by Path
+
+Because `/workspace` is ~89% full, the multi-hundred-megabyte full-set baseline `bills.jsonl`, `attempts.jsonl`, and 14-set BFCL `result/` + `score/` trees remain in their read-only host folders indexed in [`studies/consolidated-2026-12-11/TRACES_INDEX.md`](../studies/consolidated-2026-12-11/TRACES_INDEX.md):
+
+- **Thinking-on full-set run folder (`65,054` bills; `53,973` succeeded scoring bills):** `/home/box/cos/unofficial-full-set-thinking-on-2026-12-04-0830/thinking-on/`
+- **Thinking-off baseline full-set run folder (`56,548` bills):** `/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/`
+- **Canonical 14-set study catalog (`plan.json`, `3,127` scoring IDs/mode):** `/home/box/cos/thinking-on-evaluate-tree-885daded-2026-12-04/studies/clean-start-usx/full/plan.json`
+
+*(Note: Steps 4 and 5 below — regenerating all 9 statistical test tables, `dashboard_data.json`, and `dashboard.html` directly from the three committed canonical CSVs in `studies/consolidated-2026-12-11/raw-data/` — require **only** the in-repository files and run even on a machine without `/home/box/cos/` mounted. Steps 1–3 and raw-bill verification read the `/home/box/cos/` ledgers above.)*
+
+---
+
+## 3. Quick-Start: One-Command Offline Verification & Scratch Reproduction
+
+Run from the repository root:
 
 ```bash
-# 1. Fast offline verification of committed hashes, 0 unfinished slots, 4 succeeded-run slots,
-#    component additivity, absence of pre-retry/mixed files, and 7 token-binding regression unit tests:
+# 1. Fast offline integrity check of committed SHA-256 digests, 6,254 rows / 25,016 slots,
+#    0 unfinished slots, 4 multi-session thinking-off slots, component additivity,
+#    absence of mixed/superseded artifacts or leftover prompts, and 7 regression unit tests:
 python3 reporting/reproduce_and_verify.py
 
-# 2. Full end-to-end offline scratch reproduction: rebuilds all 3 per-case CSVs, all 9 statistical
-#    test tables, independent 25,016-slot bill verification, and dashboard.html in a temporary
-#    directory and asserts byte-for-byte SHA-256 equality against every committed reporting file:
+# 2. Full end-to-end offline scratch reproduction: rebuilds all 3 canonical per-case CSVs,
+#    all 9 derived statistical test tables, independent 25,016-slot bill verification,
+#    and dashboard.html in an isolated temporary directory and asserts byte-for-byte
+#    SHA-256 equality against every committed reporting artifact:
 python3 reporting/reproduce_and_verify.py --reproduce-scratch
 ```
 
-To view the reporting dashboard, open [`reporting/dashboard.html`](dashboard.html) directly in any browser (no local web server or network connection is needed).
+**Expected output (`--reproduce-scratch`, exit code `0`):** JSON summary reporting:
+- `committed_verification.rows_verified`: `6254`, `scoring_slots_verified`: `25016`, `unfinished_slots`: `0`, `official_settlement`: `false`
+- `committed_verification.four_thinking_off_succeeded_slots`:
+  - `off|multi_turn_miss_func_178|SX`: `66,195` prompt + `2,705` output = `68,900` total (`13` bills)
+  - `off|multi_turn_miss_param_178|SX`: `69,963` prompt + `1,643` output = `71,606` total (`15` bills)
+  - `off|multi_turn_long_context_67|SX`: `103,278` prompt + `1,050` output = `104,328` total (`13` bills)
+  - `off|multi_turn_long_context_69|S`: `76,300` prompt + `796` output = `77,096` total (`11` bills)
+- `scratch_reproduction.verify_stat_tests_checks`: `603` (`0` failed)
+- `scratch_reproduction.all_exact_byte_matches`: `true`, with `scratch_reproduced_shas`:
+  - `per_case_accuracy_tokens.csv`: `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f`
+  - `per_case_step0_pre_payload_tokens.csv`: `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6`
+  - `per_case_token_components.csv`: `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db`
+  - `dashboard.html`: `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7`
+
+To view the dashboard, open `reporting/dashboard.html` directly in any web browser (no server or network access required).
 
 ---
 
-## 3. Step-by-Step Offline Reproduction Using the Reusable Package
+## 4. Step-by-Step Offline Reproduction Commands & Expected Outputs
 
-All commands below write into an isolated scratch folder (`/tmp/tc-reporting-repro`) so committed files remain read-only while you verify exact SHA-256 reproducibility:
+All commands below write into an isolated scratch directory (`/tmp/tc-reporting-repro`) from the repository root so committed files remain untouched while you verify exact byte-for-byte reproducibility:
 
 ```bash
 mkdir -p /tmp/tc-reporting-repro
 ```
 
-### Step 1 (Optional): Re-Merge & Offline-Score `retry39-live` BFCL Outputs
+### Step 1 (Optional): Re-Merge & Offline-Score `retry39-live` BFCL Results
 
-Committed offline-scored outputs are already included at `studies/consolidated-2026-12-11/retry-score-2026-12-11/eval-out/`. To re-run the merge and BFCL AST/state evaluator strictly offline from `inputs/`:
+Offline-scored outputs are already committed under `studies/consolidated-2026-12-11/retry-score-2026-12-11/eval-out/`. To re-create `eval-out/` from `studies/consolidated-2026-12-11/retry-score-2026-12-11/inputs/` and run BFCL AST/state evaluation strictly offline:
 
 ```bash
 python3 studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts/build_eval_out.py \
@@ -67,27 +111,39 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
   --out /tmp/tc-reporting-repro/eval-out \
   --bfcl-root /workspace/tool-compression-flash-2026-11-17/gorilla \
   --thinking off
+
+sha256sum \
+  /tmp/tc-reporting-repro/eval-out/result/deepseek-flash-thinking-off-U/agentic/memory/rec_sum/BFCL_v4_memory_rec_sum_result.json \
+  /tmp/tc-reporting-repro/eval-out/result/deepseek-flash-thinking-off-SX/multi_turn/BFCL_v4_multi_turn_miss_func_result.json \
+  /tmp/tc-reporting-repro/eval-out/score/deepseek-flash-thinking-off-U/agentic/memory/rec_sum/BFCL_v4_memory_rec_sum_score.json \
+  /tmp/tc-reporting-repro/eval-out/score/deepseek-flash-thinking-off-SX/multi_turn/BFCL_v4_multi_turn_miss_func_score.json
 ```
 
-### Step 2: Build the Succeeded-Run Per-Case CSV & Step-0 Pre-Payload Companion CSV
+**Expected outputs (SHA-256):**
+- `BFCL_v4_memory_rec_sum_result.json` (`155` scoring rows): `154d94a3fe85be86f653d368af27de43353614e5adc21fa6ac3491bbe9deed22`
+- `BFCL_v4_multi_turn_miss_func_result.json` (`200` scoring rows): `1f73de74d3e2f0d409260f0547bd487ec6535ccb338a371d64aaa0ca3df7e475`
+- `BFCL_v4_memory_rec_sum_score.json` (`101 / 155` correct): `2a1f91f7abb04952f73e4102212cded4840629d29e030c8c561e651b38286b49`
+- `BFCL_v4_multi_turn_miss_func_score.json` (`100 / 200` correct): `36b19a98197a6cd6930125b9d36e5f1c653184d4ab5e54a95f6eab0976050c17`
 
-[`build_case_table.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_case_table.py) binds every finished scoring slot (`25,016 / 25,016`) strictly to the single succeeded `(source_rank, session)` matching `BFCL_v4_<category>_result.json`:
+### Step 2: Build Canonical Per-Case Accuracy/Tokens CSV & Step-0 Pre-Payload CSV
+
+Reads the baseline `/home/box/cos/` packets plus `studies/consolidated-2026-12-11/retry-score-2026-12-11/{inputs/retry39-live,eval-out}` (pass `--eval-out /tmp/tc-reporting-repro/eval-out` if running after Step 1):
 
 ```bash
 python3 studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_case_table.py \
   --out-csv /tmp/tc-reporting-repro/per_case_accuracy_tokens.csv \
   --out-step0-csv /tmp/tc-reporting-repro/per_case_step0_pre_payload_tokens.csv
 
-sha256sum /tmp/tc-reporting-repro/per_case_accuracy_tokens.csv \
-          /tmp/tc-reporting-repro/per_case_step0_pre_payload_tokens.csv
-# Expected:
-# 90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f  per_case_accuracy_tokens.csv
-# 0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6  per_case_step0_pre_payload_tokens.csv
+sha256sum \
+  /tmp/tc-reporting-repro/per_case_accuracy_tokens.csv \
+  /tmp/tc-reporting-repro/per_case_step0_pre_payload_tokens.csv
 ```
 
-### Step 3: Build the Per-Case Token Component Split CSV
+**Expected outputs:**
+- `per_case_accuracy_tokens.csv` (`6,254` data rows, `0` unfinished slots): `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f`
+- `per_case_step0_pre_payload_tokens.csv` (`6,254` data rows): `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6`
 
-[`build_token_components_csv.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_token_components_csv.py) extracts `Input`, `Reasoning`, `Sole output`, `Consolidated output`, and `Total` tokens plus `reasoning_field_status` provenance flags from the succeeded sessions:
+### Step 3: Build the Per-Case Token Component Split CSV
 
 ```bash
 python3 studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_token_components_csv.py \
@@ -96,24 +152,56 @@ python3 studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-1
   --out-csv /tmp/tc-reporting-repro/per_case_token_components.csv
 
 sha256sum /tmp/tc-reporting-repro/per_case_token_components.csv
-# Expected:
-# ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db  per_case_token_components.csv
 ```
 
-### Step 4: Run Derived Statistical Tables & Independent 25,016-Slot Ledger Verification
+**Expected output:**
+- `per_case_token_components.csv` (`6,254` data rows): `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db`
+
+### Step 4: Build Derived Statistical Test Tables, Tidy JSON Packet & 25,016-Slot Verification
+
+*(Note: To run Step 4 without Steps 1–3, copy `studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv` and `studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv` into `/tmp/tc-reporting-repro/` first.)*
 
 ```bash
 python3 studies/unofficial-on-off-stat-tests-2026-12-04/scripts/stat_tests.py \
   --data-dir /tmp/tc-reporting-repro
 
+python3 studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_dashboard_data.py \
+  --data-dir /tmp/tc-reporting-repro \
+  --out-json /tmp/tc-reporting-repro/dashboard_data.json
+
 python3 studies/unofficial-on-off-stat-tests-2026-12-04/scripts/verify_stat_tests.py \
   --data-dir /tmp/tc-reporting-repro \
   --out-json /tmp/tc-reporting-repro/verify_result.json
+
+sha256sum \
+  /tmp/tc-reporting-repro/accuracy_pairwise_tests.csv \
+  /tmp/tc-reporting-repro/token_pairwise_tests.csv \
+  /tmp/tc-reporting-repro/s_vs_u_15pct_tests.csv \
+  /tmp/tc-reporting-repro/s_vs_u_prompt_token_tests.csv \
+  /tmp/tc-reporting-repro/independence_tokens.csv \
+  /tmp/tc-reporting-repro/independence_accuracy.csv \
+  /tmp/tc-reporting-repro/xfire_strata_accuracy_tests.csv \
+  /tmp/tc-reporting-repro/xfire_strata_token_tests.csv \
+  /tmp/tc-reporting-repro/xfire_summary_by_set.csv \
+  /tmp/tc-reporting-repro/dashboard_data.json
 ```
 
-### Step 5: Build the Split Token-Save & Accuracy Reporting Dashboard
+**Expected outputs (matching `studies/consolidated-2026-12-11/raw-data/packet_manifest.json`):**
+- `accuracy_pairwise_tests.csv`: `042799693777979c632cb38ff879ab5f17b8daae6e9aa39f574f3a07eb5a968c`
+- `token_pairwise_tests.csv`: `6511fabd196bfb112296ad1a0157460ea9f962e74265d2bf8ca03d761f0aca74`
+- `s_vs_u_15pct_tests.csv`: `4f037a059dbd4a05063e0771de3f7ba679e0e94ab33599136a6e9bf80fc7bebc`
+- `s_vs_u_prompt_token_tests.csv`: `2158064cd9969b4413dd7458bb21546662b34fae7a548c7cf9b7cf7ab0ac17c6`
+- `independence_tokens.csv`: `45353481e5e236e1631fc12e11413678b7529f191dfb83d1daa4c1890246839b`
+- `independence_accuracy.csv`: `b688d3e26d609b03792116912ae43c731a65469eac7a7a3620ef4a096602a7b9`
+- `xfire_strata_accuracy_tests.csv`: `7c20868f0da28a0bd23764aab950c03f28ac48ba9ea60f6c238b88c177b345d5`
+- `xfire_strata_token_tests.csv`: `05be44b5b4910bbe86801e78e3afdeac6df00742139c68aae7c97d51fcac3343`
+- `xfire_summary_by_set.csv`: `3566fca351545b1fdeb8bd5644e23d8115ad6dda42b705bd13ca72c801836627`
+- `dashboard_data.json`: `73bd192240ff56791f1988faf099cce98a7336d4c24e2d9434f7c574bc4b5d29`
+- `verify_result.json`: `checks_total: 603` (or `585` without `per_case_step0_pre_payload_tokens.csv`), `checks_failed: 0`, `official_settlement: false`
 
-[`build_reaudit_split_dashboard.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py) deterministically computes all `19` datasets (`2,594` records, `SEED = 20261204`, `766` unique length-prefixed SHA-256 PRNG seeds) and writes the self-contained HTML file (`Results`: `Token save`, `Accuracy`; `Reference`: `Data & methods`):
+### Step 5: Build the Perspectives Reporting Dashboard (`dashboard.html`)
+
+*(Note: To rebuild `dashboard.html` directly from the committed canonical CSVs without running Steps 1–3, pass `--raw-csv studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv --step0-csv studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv --comp-csv studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv`.)*
 
 ```bash
 python3 studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py \
@@ -123,11 +211,13 @@ python3 studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-1
   --out-html /tmp/tc-reporting-repro/dashboard.html
 
 sha256sum /tmp/tc-reporting-repro/dashboard.html reporting/dashboard.html
-# Expected (identical on both):
-# ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7  dashboard.html
 ```
 
-Clean up the temporary reproduction folder when done:
+**Expected output (identical on both paths):**
+- `unique_prng_seeds=766`
+- `dashboard.html`: `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7`
+
+### Step 6: Clean Up Scratch Reproduction Folder
 
 ```bash
 rm -rf /tmp/tc-reporting-repro
@@ -135,22 +225,27 @@ rm -rf /tmp/tc-reporting-repro
 
 ---
 
-## 4. Deep Verification & Independent Headless-DOM / Number Audits
+## 5. Independent Headless-DOM, Token-Binding & Scaffold Audits
 
-To run the full suite of independent verifiers (including headless-Chrome sweeps across all interactive table states and collapsible main sections, raw-bill checks across `25,016` scored slots, and Protocol v1.1 unit tests):
+Run from the repository root:
 
 ```bash
-# 1. Succeeded-run token-binding regression suite + 25,016-slot offline rerun check
+# 1. Negative-injection succeeded-session token-binding regression tests (7 unit tests) + 25,016-slot rerun check:
 python3 studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py --verify-rerun
 
-# 2. Independent number & headless-Chrome DOM audit of the perspectives reporting dashboard (see reporting/DASHBOARD_PERSPECTIVES_AUDIT.md)
+# 2. Independent number, #packet, and headless-Chrome DOM audit of reporting/dashboard.html
+#    (12 table states, 3,584 rendered cells, 65 heading tooltips, 12 hover popovers, 9 collapsible sections,
+#    set n labels & n < 30 graying on live_parallel/live_relevance/live_parallel_multiple,
+#    absence of All cases summary row / Overview / Independence, 25,016 bill-bound slots, 80 B=100,000 MC checks):
 python3 reporting/audit_dashboard_perspectives.py
 
-# 3. Companion headless-Chrome DOM & raw-bill component verifier
+# 3. Companion raw-bill component & headless-Chrome DOM verifier:
 python3 studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/verify_reaudit_split_dashboard.py
 
-# 4. Repository Evaluation Protocol v1.1 scaffold verification (no network, no model calls)
+# 4. Unpaid Evaluation Protocol v1.1 scaffold CLI checks (no network, no model calls):
 PYTHONPATH=src python3 -m tool_compression manifest
 PYTHONPATH=src python3 -m tool_compression inspect-suffix
 PYTHONPATH=src python3 -m tool_compression groups
 ```
+
+**Expected outputs:** Exit code `0` on every command, `mismatch_count: 0`, `header_overlaps: 0`, `official_settlement: false`, and unchanged SHA-256 digests across `reporting/dashboard.html` (`ed53d4d1…`) and all three canonical CSVs (`90cb5c30…`, `0ab8961c…`, `ba5d3fc2…`).

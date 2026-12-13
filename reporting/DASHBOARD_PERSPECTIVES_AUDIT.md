@@ -1,7 +1,7 @@
 # Reporting Dashboard Perspectives Revision & Independent Audit (`DASHBOARD_PERSPECTIVES_AUDIT.md`)
 
 - **Audit Date:** `2026-12-13`
-- **Branch:** `agy/neon-set-n-labels-2026-12-13` (perspectives layout originally established on `c0af35b74aa35b5f3fcabc489ccaec74318d4afa`; temporary `All cases` summary row from `0bfacec` removed in `f38082d` — see [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](SUMMARY_ROW_REMOVAL_AUDIT.md); set `n` labels and `n < 30` row graying added on this branch — see [`reporting/SET_N_LABELS_AUDIT.md`](SET_N_LABELS_AUDIT.md))
+- **Branch:** `agy/carbon-reporting-ready-2026-12-13` (perspectives layout originally established on `c0af35b74aa35b5f3fcabc489ccaec74318d4afa`; temporary `All cases` summary row from `0bfacec` removed in `f38082d` — see [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](SUMMARY_ROW_REMOVAL_AUDIT.md); set `n` labels and `n < 30` row graying added in `f7b5089` — see [`reporting/SET_N_LABELS_AUDIT.md`](SET_N_LABELS_AUDIT.md))
 - **Settlement Status:** `official_settlement: false` everywhere (study reporting package; **not** official settlement and **not** READY)
 - **Prior Split Baseline Dashboard:** `reporting/dashboard.html` at commit `f36ec364` (`SHA-256: e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2`)
 - **Active Perspectives Dashboard (14 Scoring-Set Rows Only, With `n` Labels & `n < 30` Graying):** [`reporting/dashboard.html`](dashboard.html) (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html), `SHA-256: ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7`)

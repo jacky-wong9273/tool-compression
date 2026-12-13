@@ -20,7 +20,7 @@
 
 ### Preserved Unchanged
 - **All `14` scoring-set rows** on both `Token save` and `Accuracy` (exact values, significance highlighting, `NA` masking, and cell hover tooltips unchanged from `0bfacec`).
-- **Input-save explanation review:** [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md) preserved byte-for-byte unchanged (`SHA-256: 77a8fe6b994eb8be2ff4e30b0876b5eaa742610f5bb6ba39454b1c75a2c54e2f`).
+- **Input-save explanation review:** [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md) preserved (subsequently annotated with the small-sample `live_parallel` limitation and hypothesis framing note on `agy/carbon-reporting-ready-2026-12-13`).
 - **Perspectives layout & navigation:** `Overview` and `Independence` remain removed from navigation and views (`RESULTS`: `Token save`, `Accuracy`; `REFERENCE`: `Data & methods`); heading information tooltips (`button.info-btn` + `#tip-pop`), `Input` one-tailed five columns (`0% | 10% | 15% | 20% | @ p=0.05`), `Output` two-tailed sign-flip p-values only (`Reasoning`, `Out excl. reas.`, `Cons. out`), `Accuracy` `H0`/`H1` hypotheses, `X`/`SX` diagonal `NA` masking outside `memory_kv` and `memory_vector`, minimize (`button.sec-min`) and circle-plus (`button.sec-exp`) controls across all `9` sections, and `Thinking on` / `Thinking off` / `Side by side` modes are all preserved.
 - **Canonical CSVs:** All three canonical per-case CSVs remain untouched with unchanged SHA-256 digests.
 
@@ -31,9 +31,9 @@
 | Role | Path | SHA-256 | Status |
 |---|---|---|---|
 | **Base commit dashboard (with summary rows)** | `reporting/dashboard.html` *(at `0bfacec`)* | `7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179` | Superseded (summary rows removed) |
-| **Updated reporting dashboard (14 set rows only)** | [`reporting/dashboard.html`](dashboard.html) | `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` | **UPDATED & AUDITED** *(byte-identical to perspectives baseline `c0af35b`)* |
-| **Updated builder copy (byte-identical)** | [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html) | `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` | **BYTE-IDENTICAL** |
-| **Input-save explanation hypotheses review** | [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md) | `77a8fe6b994eb8be2ff4e30b0876b5eaa742610f5bb6ba39454b1c75a2c54e2f` | **UNCHANGED** |
+| **Updated reporting dashboard at `f38082d` (14 set rows only)** | `reporting/dashboard.html` *(at `f38082d`; subsequently updated in `f7b5089` to `ed53d4d1…` with set `n` labels & `n < 30` graying while keeping summary rows removed)* | `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` | **AUDITED AT `f38082d`** *(byte-identical to perspectives baseline `c0af35b`)* |
+| **Updated builder copy at `f38082d` (byte-identical)** | `studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html` *(at `f38082d`; now `ed53d4d1…`)* | `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` | **BYTE-IDENTICAL** |
+| **Input-save explanation hypotheses review** | [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md) | *(see current tip for added limitation/hypothesis header note)* | **PRESERVED** |
 | **Canonical per-case accuracy & tokens CSV** (`6,254` rows) | [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` | **UNCHANGED** |
 | **Step-0 pre-payload companion CSV** (`6,254` rows) | [`studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv) | `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6` | **UNCHANGED** |
 | **Canonical token component split CSV** (`6,254` rows) | [`studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv) | `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db` | **UNCHANGED** |
@@ -85,4 +85,4 @@ All repository offline verification and reproduction commands were executed afte
 
 - **`official_settlement`:** Confirmed `false` across all `6,254` canonical CSV rows, `#packet` top-level metadata, all `2,594` embedded dataset records, and all verification outputs. No official results or READY claims are made.
 - **`main` untouched:** `git rev-parse main` remains `d6be1969a114c460a09f2d8a9d8f9cc6a868b046`.
-- **Branch & push boundaries:** Work performed exclusively on branch `agy/neon-remove-summary-rows-2026-12-13` inside `/workspace/worktrees/personal/tool-compression/neon-remove-summary-rows-2026-12-13`; `remote.origin.pushurl` remains `disabled://no-push-jacky-forbid`; nothing merged, nothing pushed, no pull request opened, and `NEON_REMOVE_SUMMARY_ROWS_PROMPT.md` was left uncommitted.
+- **Branch & push boundaries:** Committed locally on branch `agy/neon-remove-summary-rows-2026-12-13` (`f38082d`); `remote.origin.pushurl` remains `disabled://no-push-jacky-forbid`; nothing merged, nothing pushed, no pull request opened.

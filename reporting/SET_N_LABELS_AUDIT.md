@@ -66,4 +66,4 @@ Verified directly from [`studies/consolidated-2026-12-11/raw-data/per_case_accur
 
 - **`official_settlement`:** Confirmed `false` everywhere; no official results or READY claims.
 - **`main` untouched:** `git rev-parse main` remains `d6be1969a114c460a09f2d8a9d8f9cc6a868b046`.
-- **Branch & push boundaries:** Committed locally only on branch `agy/neon-set-n-labels-2026-12-13` inside `/workspace/worktrees/personal/tool-compression/neon-set-n-labels-2026-12-13`; `remote.origin.pushurl` remains `disabled://no-push-jacky-forbid`; no merge, no push, no pull request opened.
+- **Branch & push boundaries:** Committed locally only on branch `agy/neon-set-n-labels-2026-12-13` (`f7b5089`); `remote.origin.pushurl` remains `disabled://no-push-jacky-forbid`; no merge, no push, no pull request opened.

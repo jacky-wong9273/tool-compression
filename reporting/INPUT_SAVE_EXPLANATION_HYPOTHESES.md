@@ -1,9 +1,12 @@
 # Review & Explanation Hypotheses: Input Token-Save Patterns on `memory_rec_sum`, `live_parallel`, and `memory_vector`
 
 - **Date:** `2026-12-13`
-- **Branch:** `agy/carbon-dashboard-summary-explanations-2026-12-13` (from perspectives revision `c0af35b`)
+- **Branch:** `agy/carbon-reporting-ready-2026-12-13`
 - **Settlement Status:** `official_settlement: false` (study reporting review; **not** official settlement and **not** a READY claim)
 - **Basis of All Figures:** Same-ground paired comparisons (`pairing_rule = both_finished`, identical ordered scoring `case_id` vectors within each thinking mode; `0` unfinished scoring slots across `3,127` cases/mode; `111` non-scoring `*_prereq_*` setup trajectories/mode and failed/interrupted earlier sessions excluded; exact succeeded-run `input_tokens = prompt_tokens` with zero USD or cache-hit adjustments).
+- **Limitation & Future-Work Status (Scored Figures Unchanged):**
+  1. **`live_parallel` (`n = 2`) small-sample limitation:** Because `live_parallel` has only `n = 2` multi-tool scoring cases, an exact one-sided paired sign-flip test has only $2^2 = 4$ sign assignments and a smallest attainable p-value of $0.250$, so it cannot reach $p < 0.05$. Per study direction, this is not an active issue to worry about; the hypothesis test is not valid for $\alpha = 0.05$ inference on `live_parallel` because the sample size is too small, and this is recorded as a sample-size limitation (with `n < 30` sets grayed out on both dashboards).
+  2. **`memory_rec_sum` and `memory_vector` explanation hypotheses (not procedural flaws; hypotheses, not proven causes):** The observed patterns on `memory_rec_sum` and `memory_vector` are **not procedural or token-accounting flaws**. All candidate mechanisms below (`LP-1`–`LP-2`, `MRS-1`–`MRS-3`, `MV-1`–`MV-3`, and weakened alternative `MV-4`) are recorded strictly as **explanatory hypotheses for study limitations and future work — labeled as hypotheses rather than proven causes** — without modifying any scored figure.
 
 ---
 

@@ -19,7 +19,7 @@ Runs two verification layers:
        recovered CSV SHA 90cb5c30..., Step-0 CSV SHA 0ab8961c..., retry-score eval-out
        BFCL score/result SHAs, all 9 stat_tests.py CSV SHAs, dashboard_data.json SHA,
        all 4 known multi-session scoring slot totals, 888 excluded prerequisite slots,
-       and protected dashboard.html SHA 36a29b82...
+       and reporting dashboard.html SHA ed53d4d1...
 """
 from __future__ import annotations
 
