@@ -22,4 +22,4 @@ All pre-retry mixed-token data tables from 4 December 2026 (`data/per_case_accur
 - **Retry-39 result merger & CSV patcher:** `studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts/{build_eval_out.py, patch_per_case_csv.py}`
 - **Offline regression & rerun verifier:** `studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py`
 - **Unified offline reproduction & verification runner:** `reporting/reproduce_and_verify.py`
-- **Current reporting dashboard (`6b48f7bc…`) & documentation:** `reporting/dashboard.html`, `reporting/RESEARCH_DOCUMENTATION.md`, `reporting/TECHNICAL_DOCUMENTATION.md`, `reporting/HOW_TO_REPRODUCE.md`, and `reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`
+- **Current reporting dashboard (`7425d66c…`) & documentation:** `reporting/dashboard.html`, `reporting/RESEARCH_DOCUMENTATION.md`, `reporting/TECHNICAL_DOCUMENTATION.md`, `reporting/HOW_TO_REPRODUCE.md`, `reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`, and `reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`

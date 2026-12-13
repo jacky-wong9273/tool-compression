@@ -442,11 +442,90 @@ def recompute_from_canonical_csvs(df: pd.DataFrame, df_c: pd.DataFrame, bill_set
                         "lo95": clo,
                     }
 
+    # Independent computation of the All-cases n-weighted summary row directly from per-case CSVs
+    summary_acc_gt = {}  # (mode, rule) -> dict
+    summary_tok_gt = {}  # mode -> dict
+    for m in MODES:
+        dm = df[df.thinking_mode == m]
+        dm_c = df_c[df_c.thinking_mode == m]
+        for rule in RULES:
+            s_acc: dict = {"n_all": len(dm), "arms": {}, "cmp": {}}
+            for a in ARMS:
+                sub_a = dm if a in ("U", "S") else dm[dm.category.isin(XFULL)]
+                mask = (sub_a[f"finished_{a}"] == 1) if rule == "all_ids" else ((sub_a[f"finished_{a}"] == 1) & (sub_a.finished_U == 1))
+                sa = sub_a[mask]
+                ca = int(sa[f"correct_allids_{a}" if rule == "all_ids" else f"correct_{a}"].sum())
+                na = len(sa)
+                pooled_pct = 100.0 * ca / na
+                inc_cats = CATS if a in ("U", "S") else [c for c in CATS if c in XFULL]
+                w_num = sum(raw_acc[(m, c, rule)][f"n_{a}"] * raw_acc[(m, c, rule)][f"acc_{a}"] for c in inc_cats)
+                w_den = sum(raw_acc[(m, c, rule)][f"n_{a}"] for c in inc_cats)
+                assert w_den == na and abs(pooled_pct - (w_num / w_den)) < 1e-12
+                s_acc["arms"][a] = {"sets": len(inc_cats), "n": na, "c": ca, "acc": pooled_pct}
+            for e in EDITORS:
+                pair = f"{e} vs U"
+                inc_cats = CATS if e == "S" else [c for c in CATS if c in XFULL]
+                w_den = sum(acc_vs_u[(m, c, rule, pair)]["n"] for c in inc_cats)
+                w_p = sum(acc_vs_u[(m, c, rule, pair)]["n"] * acc_vs_u[(m, c, rule, pair)]["p"] for c in inc_cats) / w_den
+                s_acc["cmp"][pair] = {"sets": len(inc_cats), "n": w_den, "w_p": float(w_p)}
+            summary_acc_gt[(m, rule)] = s_acc
+
+        s_tok: dict = {"n_all": len(dm), "raw": {}, "cmp": {}}
+        for a in ARMS:
+            inc_cats = CATS if a in ("U", "S") else [c for c in CATS if c in XFULL]
+            sub_a = dm if a in ("U", "S") else dm[dm.category.isin(XFULL)]
+            sub_ca = dm_c if a in ("U", "S") else dm_c[dm_c.category.isin(XFULL)]
+            mask = (sub_a[f"finished_{a}"] == 1) & (sub_a.finished_U == 1)
+            sca = sub_ca[mask.to_numpy()]
+            na = len(sca)
+            ad = {"sets": len(inc_cats), "n": na}
+            for k, col in (
+                ("input", f"input_tokens_{a}"),
+                ("reasoning", f"reasoning_tokens_{a}"),
+                ("sole_output", f"sole_output_tokens_{a}"),
+                ("consolidated_output", f"consolidated_output_tokens_{a}"),
+                ("total", f"total_tokens_{a}"),
+            ):
+                psum = int(sca[col].sum())
+                assert psum == sum(raw_tok[(m, c)][f"{k}_{a}"] for c in inc_cats)
+                ad[k] = psum
+                ad[f"{k}_per_case"] = float(psum / na)
+            assert ad["consolidated_output"] == ad["reasoning"] + ad["sole_output"]
+            assert ad["total"] == ad["input"] + ad["consolidated_output"]
+            s_tok["raw"][a] = ad
+
+        for e in EDITORS:
+            pair = f"{e} vs U"
+            inc_cats = CATS if e == "S" else [c for c in CATS if c in XFULL]
+            n_in = sum(comp_tests[(m, c, pair, "input")]["n"] for c in inc_cats)
+            in_d = {
+                "sets": len(inc_cats),
+                "n": n_in,
+                "p0": float(sum(comp_tests[(m, c, pair, "input")]["n"] * comp_tests[(m, c, pair, "input")]["p0"] for c in inc_cats) / n_in),
+                "p10": float(sum(comp_tests[(m, c, pair, "input")]["n"] * comp_tests[(m, c, pair, "input")]["p10"] for c in inc_cats) / n_in),
+                "p15": float(sum(comp_tests[(m, c, pair, "input")]["n"] * comp_tests[(m, c, pair, "input")]["p15"] for c in inc_cats) / n_in),
+                "p20": float(sum(comp_tests[(m, c, pair, "input")]["n"] * comp_tests[(m, c, pair, "input")]["p20"] for c in inc_cats) / n_in),
+                "lo95": float(sum(comp_tests[(m, c, pair, "input")]["n"] * comp_tests[(m, c, pair, "input")]["lo95"] for c in inc_cats) / n_in),
+            }
+            out_d = {}
+            for okey in OUTPUT_COMP_KEYS:
+                def_cats = [c for c in inc_cats if comp_tests[(m, c, pair, okey)]["defined"]]
+                if not def_cats:
+                    out_d[okey] = {"defined": False, "sets": 0, "n": 0, "p2": None}
+                else:
+                    no = sum(comp_tests[(m, c, pair, okey)]["n"] for c in def_cats)
+                    wp2 = float(sum(comp_tests[(m, c, pair, okey)]["n"] * comp_tests[(m, c, pair, okey)]["p2"] for c in def_cats) / no)
+                    out_d[okey] = {"defined": True, "sets": len(def_cats), "n": no, "p2": wp2}
+            s_tok["cmp"][pair] = {"input": in_d, "output": out_d}
+        summary_tok_gt[m] = s_tok
+
     return {
         "raw_acc": raw_acc,
         "acc_vs_u": acc_vs_u,
         "raw_tok": raw_tok,
         "comp_tests": comp_tests,
+        "summary_acc": summary_acc_gt,
+        "summary_tok": summary_tok_gt,
         "fresh_mc_checks": fresh_mc_checks,
         "max_fresh_mc_z": max_fresh_mc_z,
     }
@@ -518,11 +597,23 @@ const fs = require("fs");
         sub2Ths,
         sub3Ths,
         rows: rows.map((tr) =>
-          Array.from(tr.querySelectorAll("td")).map((td) => ({
-            text: td.textContent.trim(),
-            cls: td.className,
-            title: td.getAttribute("title") || "",
-          }))
+          Array.from(tr.querySelectorAll("td")).map((td) => {
+            const vEl = td.querySelector(".v");
+            const tagEl = td.querySelector(".sum-tag");
+            const lblEl = td.querySelector(".sum-lbl");
+            const subEl = td.querySelector(".sum-sub");
+            return {
+              rowKind: tr.getAttribute("data-row") || "set",
+              rowCls: tr.className || "",
+              text: td.textContent.trim(),
+              valText: vEl ? vEl.textContent.trim() : td.textContent.trim(),
+              tagText: tagEl ? tagEl.textContent.trim() : "",
+              lblText: lblEl ? lblEl.textContent.trim() : "",
+              subText: subEl ? subEl.textContent.trim() : "",
+              cls: td.className,
+              title: td.getAttribute("title") || "",
+            };
+          })
         ),
       };
     }
@@ -765,9 +856,10 @@ def audit_rendered_dom(dom: dict, gt: dict) -> dict:
                 assert out_th["colspan"] == 3 and "out-grp-th" in out_th["cls"]
                 assert "h0: token use is the same" in out_th["text"].lower() and "h1: token use is not the same" in out_th["text"].lower()
 
+        assert len(tbl["rows"]) == len(CATS) + 1, f"Expected 15 rows on Token save ({m_sel}), got {len(tbl['rows'])}"
         for r_idx, sc in enumerate(CATS):
             row = tbl["rows"][r_idx]
-            assert row[0]["text"] == sc
+            assert row[0]["text"] == sc and row[0]["rowKind"] == "set"
             col = 1
             x_ok = sc in XFULL
             for m in modes:
@@ -864,6 +956,89 @@ def audit_rendered_dom(dom: dict, gt: dict) -> dict:
                         col += 1
             assert col == len(row), f"Token save col mismatch on {m_sel} {sc}: {col} != {len(row)}"
 
+        # Audit Token save All-cases summary row (row index 14)
+        srow = tbl["rows"][len(CATS)]
+        assert srow[0]["rowKind"] == "summary" and "sum-row" in srow[0]["rowCls"]
+        assert srow[0]["lblText"] == "All cases" and "2 sets" in srow[0]["subText"] and "n=310" in srow[0]["subText"]
+        scol = 1
+        for m in modes:
+            st = gt["summary_tok"][m]
+            for arm in ARMS:
+                ad = st["raw"][arm]
+                exp_tag = "2 sets · n=310" if arm in ("X", "SX") else "pooled · n=3,127"
+                parsed_sum = {}
+                for k_idx, k in enumerate(DISPLAYED_RAW_TOK_KEYS):
+                    cell = srow[scol]
+                    exp_s = fmt_int(ad[k])
+                    is_out = k_idx >= 1
+                    if cell["valText"] != exp_s or cell["tagText"] != exp_tag:
+                        mismatches.append(("tok_sum_raw", m_sel, m, arm, k, cell, exp_s, exp_tag))
+                    if ("out-cell" in cell["cls"]) != is_out:
+                        mismatches.append(("tok_sum_raw_cls", m_sel, m, arm, k, cell["cls"]))
+                    if arm in ("X", "SX") and ("memory_kv & memory_vector" not in cell["title"] or "12 NA sets excluded" not in cell["title"]):
+                        mismatches.append(("tok_sum_raw_xtip", m_sel, m, arm, k, cell["title"]))
+                    parsed_sum[k] = int(cell["valText"].replace(",", ""))
+                    counts["summary_tokens_raw_numeric_cells"] += 1
+                    scol += 1
+                if parsed_sum["consolidated_output"] != parsed_sum["reasoning"] + parsed_sum["sole_output"]:
+                    mismatches.append(("tok_sum_dom_out_additivity", m_sel, m, arm, parsed_sum))
+                counts["tokens_dom_out_additivity_checks"] += 1
+
+            for e in EDITORS:
+                pair = f"{e} vs U"
+                in_d = st["cmp"][pair]["input"]
+                out_d = st["cmp"][pair]["output"]
+                exp_tag = "n-wt · n=310" if e in ("X", "SX") else "n-wt avg"
+                exp_in5 = [
+                    (fmt_p(in_d["p0"]), False, "p0"),
+                    (fmt_p(in_d["p10"]), False, "p10"),
+                    (fmt_p(in_d["p15"]), False, "p15"),
+                    (fmt_p(in_d["p20"]), False, "p20"),
+                    (fmt_signed_pct(in_d["lo95"]), True, "lo95"),
+                ]
+                for exp_txt, is_bnd, kind in exp_in5:
+                    cell = srow[scol]
+                    if (
+                        cell["valText"] != exp_txt
+                        or cell["tagText"] != exp_tag
+                        or ("bnd" in cell["cls"]) != is_bnd
+                        or ("sig" in cell["cls"])
+                    ):
+                        mismatches.append(("tok_sum_input", m_sel, m, pair, kind, cell, exp_txt, exp_tag))
+                    if "n-weighted average" not in cell["title"] or "not a new pooled hypothesis test" not in cell["title"]:
+                        mismatches.append(("tok_sum_input_tip", m_sel, m, pair, kind, cell["title"]))
+                    if e in ("X", "SX") and "memory_kv & memory_vector" not in cell["title"]:
+                        mismatches.append(("tok_sum_input_xtip", m_sel, m, pair, kind, cell["title"]))
+                    if is_bnd:
+                        counts["summary_tokens_input_bound_numeric_cells"] += 1
+                    else:
+                        counts["summary_tokens_input_pvalue_numeric_cells"] += 1
+                    scol += 1
+
+                for o_idx, okey in enumerate(OUTPUT_COMP_KEYS):
+                    od = out_d[okey]
+                    cell = srow[scol]
+                    if not od["defined"]:
+                        if "na" not in cell["cls"] or cell["text"] != "":
+                            mismatches.append(("tok_sum_output_na", m_sel, m, pair, okey, cell))
+                        counts["summary_tokens_output_na_cells"] += 1
+                        scol += 1
+                        continue
+                    exp_txt = fmt_p(od["p2"])
+                    if (
+                        cell["valText"] != exp_txt
+                        or cell["tagText"] != exp_tag
+                        or ("sig" in cell["cls"])
+                        or "out-cell" not in cell["cls"]
+                        or ((o_idx == 0) != ("out-first" in cell["cls"]))
+                    ):
+                        mismatches.append(("tok_sum_output", m_sel, m, pair, okey, cell, exp_txt, exp_tag))
+                    if "n-weighted average" not in cell["title"] or "not a new pooled hypothesis test" not in cell["title"]:
+                        mismatches.append(("tok_sum_output_tip", m_sel, m, pair, okey, cell["title"]))
+                    counts["summary_tokens_output_pvalue_numeric_cells"] += 1
+                    scol += 1
+        assert scol == len(srow), f"Token save summary col mismatch on {m_sel}: {scol} != {len(srow)}"
+
     # 6. Audit Accuracy views (3 modes * 3 pairing options = 9 states)
     for key, tbl in dom["accuracy"].items():
         if tbl["headerOverlap"]:
@@ -890,9 +1065,10 @@ def audit_rendered_dom(dom: dict, gt: dict) -> dict:
                 assert "h1: difference in accuracy" in sh["infoTip"].lower()
             heading_tooltips_checked += 1
 
+        assert len(tbl["rows"]) == len(CATS) + 1, f"Expected 15 rows on Accuracy ({key}), got {len(tbl['rows'])}"
         for r_idx, sc in enumerate(CATS):
             row = tbl["rows"][r_idx]
-            assert row[0]["text"] == sc
+            assert row[0]["text"] == sc and row[0]["rowKind"] == "set"
             col = 1
             x_ok = sc in XFULL
             for m in modes:
@@ -929,6 +1105,46 @@ def audit_rendered_dom(dom: dict, gt: dict) -> dict:
                         counts["accuracy_pvalue_numeric_cells"] += 1
                     col += 1
             assert col == len(row), f"Accuracy col mismatch on {key} {sc}: {col} != {len(row)}"
+
+        # Audit Accuracy All-cases summary row (row index 14)
+        srow = tbl["rows"][len(CATS)]
+        assert srow[0]["rowKind"] == "summary" and "sum-row" in srow[0]["rowCls"]
+        assert srow[0]["lblText"] == "All cases" and "2 sets" in srow[0]["subText"] and "n=310" in srow[0]["subText"]
+        scol = 1
+        for m in modes:
+            rule = ("all_ids" if m == "on" else "both_finished") if p_sel == "auto" else p_sel
+            sa = gt["summary_acc"][(m, rule)]
+            ncell = srow[scol]
+            if ncell["valText"] != fmt_int(sa["n_all"]) or ncell["tagText"] != "14 sets":
+                mismatches.append(("acc_sum_n", key, m, ncell, fmt_int(sa["n_all"])))
+            counts["summary_accuracy_n_cells"] += 1
+            scol += 1
+            for arm in ARMS:
+                cell = srow[scol]
+                ad = sa["arms"][arm]
+                exp_txt = fmt_pct(ad["acc"])
+                exp_tag = "2 sets · n=310" if arm in ("X", "SX") else "pooled · n=3,127"
+                if cell["valText"] != exp_txt or cell["tagText"] != exp_tag or f"pairing = {rule}" not in cell["title"]:
+                    mismatches.append(("acc_sum_raw", key, m, arm, cell, exp_txt, exp_tag))
+                if arm in ("X", "SX") and ("memory_kv & memory_vector" not in cell["title"] or "12 NA sets excluded" not in cell["title"]):
+                    mismatches.append(("acc_sum_raw_xtip", key, m, arm, cell["title"]))
+                counts["summary_accuracy_raw_numeric_cells"] += 1
+                scol += 1
+            for e in EDITORS:
+                pair = f"{e} vs U"
+                cell = srow[scol]
+                cd = sa["cmp"][pair]
+                exp_txt = fmt_p(cd["w_p"])
+                exp_tag = "n-wt · n=310" if e in ("X", "SX") else "n-wt avg"
+                if cell["valText"] != exp_txt or cell["tagText"] != exp_tag or ("sig" in cell["cls"]):
+                    mismatches.append(("acc_sum_cmp", key, m, pair, cell, exp_txt, exp_tag))
+                if "n-weighted average" not in cell["title"] or "not a new pooled hypothesis test" not in cell["title"]:
+                    mismatches.append(("acc_sum_cmp_tip", key, m, pair, cell["title"]))
+                if e in ("X", "SX") and "memory_kv & memory_vector" not in cell["title"]:
+                    mismatches.append(("acc_sum_cmp_xtip", key, m, pair, cell["title"]))
+                counts["summary_accuracy_pvalue_numeric_cells"] += 1
+                scol += 1
+        assert scol == len(srow), f"Accuracy summary col mismatch on {key}: {scol} != {len(srow)}"
 
     total_numeric = sum(v for k, v in counts.items() if k.endswith("_numeric_cells") or k.endswith("_n_cells"))
     total_na = sum(v for k, v in counts.items() if k.endswith("_na_cells"))
@@ -969,6 +1185,8 @@ def verify_governance_and_packet(html_path: Path, gt: dict) -> dict:
     assert len(ds["token_threshold_tests"]["records"]) == 252
     assert len(ds["token_pre_payload_threshold_tests"]["records"]) == 252
     assert len(ds["output_component_two_sided_vs_control"]["records"]) == 252
+    assert len(ds["summary_accuracy"]["records"]) == 4
+    assert len(ds["summary_tokens"]["records"]) == 2
 
     pkt_mismatches = []
     pkt_checked = 0
@@ -1045,6 +1263,70 @@ def verify_governance_and_packet(html_path: Path, gt: dict) -> dict:
         else:
             if r["p_perm_two_sided"] is not None:
                 pkt_mismatches.append(("out_two_na", r["thinking_mode"], r["scope"], r["pair"], r["component"]))
+
+    for r in ds["summary_accuracy"]["records"]:
+        sa = gt["summary_acc"][(r["thinking_mode"], r["pairing_rule"])]
+        assert r["n_all_sets"] == sa["n_all"] == 3127
+        for a in ARMS:
+            pkt_checked += 2
+            ad = r["arms"][a]
+            exp_a = sa["arms"][a]
+            if (
+                ad["defined_sets"] != exp_a["sets"]
+                or ad["n"] != exp_a["n"]
+                or ad["correct"] != exp_a["c"]
+                or abs(ad["pooled_acc_pct"] - exp_a["acc"]) > 1e-12
+                or abs(ad["n_weighted_acc_pct"] - exp_a["acc"]) > 1e-12
+            ):
+                pkt_mismatches.append(("summary_accuracy_arm", r["thinking_mode"], r["pairing_rule"], a))
+        for e in EDITORS:
+            pair = f"{e} vs U"
+            pkt_checked += 1
+            cd = r["comparisons"][pair]
+            exp_c = sa["cmp"][pair]
+            assert cd["aggregation_kind"] == "n_weighted_average_of_set_p_values_not_pooled_test"
+            if cd["defined_sets"] != exp_c["sets"] or cd["n"] != exp_c["n"] or abs(cd["p_two_sided_n_weighted_avg"] - exp_c["w_p"]) > 1e-14:
+                pkt_mismatches.append(("summary_accuracy_cmp", r["thinking_mode"], r["pairing_rule"], pair))
+
+    for r in ds["summary_tokens"]["records"]:
+        st = gt["summary_tok"][r["thinking_mode"]]
+        assert r["n_all_sets"] == st["n_all"] == 3127 and r["pairing_rule"] == "both_finished"
+        for a in ARMS:
+            ad = r["raw_arms"][a]
+            exp_a = st["raw"][a]
+            assert ad["defined_sets"] == exp_a["sets"] and ad["n"] == exp_a["n"]
+            for k in ("input", "reasoning", "sole_output", "consolidated_output", "total"):
+                pkt_checked += 1
+                if ad[f"{k}_sum"] != exp_a[k] or abs(ad[f"{k}_per_case"] - exp_a[f"{k}_per_case"]) > 1e-9:
+                    pkt_mismatches.append(("summary_tokens_raw", r["thinking_mode"], a, k))
+        for e in EDITORS:
+            pair = f"{e} vs U"
+            in_rec = r["comparisons"][pair]["input"]
+            exp_in = st["cmp"][pair]["input"]
+            assert in_rec["aggregation_kind"] == "n_weighted_average_of_set_values_not_pooled_test"
+            assert in_rec["defined_sets"] == exp_in["sets"] and in_rec["n"] == exp_in["n"]
+            pkt_checked += 5
+            if (
+                abs(in_rec["p0_n_weighted_avg"] - exp_in["p0"]) > 1e-14
+                or abs(in_rec["p10_n_weighted_avg"] - exp_in["p10"]) > 1e-14
+                or abs(in_rec["p15_n_weighted_avg"] - exp_in["p15"]) > 1e-14
+                or abs(in_rec["p20_n_weighted_avg"] - exp_in["p20"]) > 1e-14
+                or abs(in_rec["bound_at_p05_pct_n_weighted_avg"] - exp_in["lo95"]) > 1e-12
+            ):
+                pkt_mismatches.append(("summary_tokens_in", r["thinking_mode"], pair))
+            for okey in OUTPUT_COMP_KEYS:
+                pkt_checked += 1
+                od = r["comparisons"][pair]["output"][okey]
+                exp_o = st["cmp"][pair]["output"][okey]
+                assert od["aggregation_kind"] == "n_weighted_average_of_set_p_values_not_pooled_test"
+                if od["defined"] != exp_o["defined"] or od["defined_sets"] != exp_o["sets"] or od["n"] != exp_o["n"]:
+                    pkt_mismatches.append(("summary_tokens_out_def", r["thinking_mode"], pair, okey))
+                elif exp_o["defined"]:
+                    if abs(od["p_perm_two_sided_n_weighted_avg"] - exp_o["p2"]) > 1e-14:
+                        pkt_mismatches.append(("summary_tokens_out_val", r["thinking_mode"], pair, okey))
+                else:
+                    if od["p_perm_two_sided_n_weighted_avg"] is not None:
+                        pkt_mismatches.append(("summary_tokens_out_na", r["thinking_mode"], pair, okey))
 
     assert reused_eq_thr_violations == 0
     assert pkt_mismatches == [], f"Packet mismatches: {pkt_mismatches}"
