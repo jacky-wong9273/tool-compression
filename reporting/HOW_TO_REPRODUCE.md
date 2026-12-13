@@ -9,7 +9,7 @@
 
 | Artifact | Path | Expected SHA-256 |
 |---|---|---|
-| **Reporting dashboard** *(self-contained HTML; open directly in browser)* | [`reporting/dashboard.html`](dashboard.html) *(and [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))* | `7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179` |
+| **Reporting dashboard** *(self-contained HTML; open directly in browser)* | [`reporting/dashboard.html`](dashboard.html) *(and [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))* | `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` |
 | **Canonical per-case accuracy & succeeded-run tokens CSV** (`6,254` rows, `0` unfinished) | [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` |
 | **Step-0 pre-payload companion CSV** (`bills × P(0,0)`) | [`studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv) | `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6` |
 | **Per-case token component split CSV** (`Input`, `Reasoning`, `Sole out`, `Cons. out`, `Total`) | [`studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv) | `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db` |
@@ -113,7 +113,7 @@ python3 studies/unofficial-on-off-stat-tests-2026-12-04/scripts/verify_stat_test
 
 ### Step 5: Build the Split Token-Save & Accuracy Reporting Dashboard
 
-[`build_reaudit_split_dashboard.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py) deterministically computes all `21` datasets (`2,600` records, `SEED = 20261204`, `766` unique length-prefixed SHA-256 PRNG seeds) and writes the self-contained HTML file (`Results`: `Token save`, `Accuracy`; `Reference`: `Data & methods`):
+[`build_reaudit_split_dashboard.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py) deterministically computes all `19` datasets (`2,594` records, `SEED = 20261204`, `766` unique length-prefixed SHA-256 PRNG seeds) and writes the self-contained HTML file (`Results`: `Token save`, `Accuracy`; `Reference`: `Data & methods`):
 
 ```bash
 python3 studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py \
@@ -124,7 +124,7 @@ python3 studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-1
 
 sha256sum /tmp/tc-reporting-repro/dashboard.html reporting/dashboard.html
 # Expected (identical on both):
-# 7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179  dashboard.html
+# 6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991  dashboard.html
 ```
 
 Clean up the temporary reproduction folder when done:

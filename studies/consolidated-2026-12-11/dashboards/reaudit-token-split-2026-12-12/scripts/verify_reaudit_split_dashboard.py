@@ -62,7 +62,7 @@ REPORTING_HTML = STUDY_DIR.parent.parent / "reporting" / "dashboard.html"
 EXPECTED_RAW_SHA = "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f"
 EXPECTED_STEP0_SHA = "0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6"
 EXPECTED_COMP_SHA = "ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db"
-EXPECTED_SPLIT_DASH_SHA = "7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179"
+EXPECTED_SPLIT_DASH_SHA = "6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991"
 EXPECTED_RECR_SHA = "36a29b82bd0a9e47198e6e23321fad32d9d196bb8dfe5a4c279d82678ca85afd"
 EXPECTED_PREV_AUD_SHA = "2690833d1b998ca6aca96224ebbfca510fa90b059be6658f9aa52e7f0161af99"
 EXPECTED_STYLE_SHA = "aa1582a8b8355460e9821c6341c9bf27e407ed01ba561c30293a59ce91178d29"
@@ -650,19 +650,15 @@ const fs = require("fs");
       const rows = Array.from(document.querySelectorAll("table.mx tbody tr"));
       return {
         headerOverlap,
+        hasSummaryRow: document.querySelector('tr.sum-row, [data-row="summary"], .sum-tag') !== null,
         pageInfoTip,
         subThs,
         rows: rows.map((tr) =>
-          Array.from(tr.querySelectorAll("td")).map((td) => {
-            const vEl = td.querySelector(".v");
-            const tagEl = td.querySelector(".sum-tag");
-            return {
-              text: vEl ? vEl.textContent.trim() : td.textContent.trim(),
-              tag: tagEl ? tagEl.textContent.trim() : "",
-              cls: td.className,
-              title: td.getAttribute("title") || "",
-            };
-          })
+          Array.from(tr.querySelectorAll("td")).map((td) => ({
+            text: td.textContent.trim(),
+            cls: td.className,
+            title: td.getAttribute("title") || "",
+          }))
         ),
       };
     }
@@ -728,7 +724,7 @@ def verify_dom(dump: dict, gt: dict) -> dict:
     assert len(dump["methodsPageTip"]) > 20
 
     visible_blob = dump["methodsText"]
-    for forbidden in ["NOT OEP", "NOT READY", "OFFICIAL RESULTS", "Personal study", "not a product", "15% reduction", "Exploratory analysis", "Independence"]:
+    for forbidden in ["NOT OEP", "NOT READY", "OFFICIAL RESULTS", "Personal study", "not a product", "15% reduction", "Exploratory analysis", "Independence", "All cases", "summary row", "n-wt avg", "2 sets · n=310"]:
         assert forbidden.lower() not in visible_blob.lower(), f"Forbidden text reintroduced: {forbidden}"
 
     assert "+22.0k input tok/case (+13.6%, p = 0.0003)" in dump["methodsText"]
@@ -813,55 +809,8 @@ def verify_dom(dump: dict, gt: dict) -> dict:
                             num_cells += 1
                             col += 1
             assert col == len(row)
-        assert len(tbl["rows"]) == len(CATS) + 1
-        srow = tbl["rows"][len(CATS)]
-        assert srow[0]["text"].startswith("All cases")
-        scol = 1
-        for m in modes:
-            for arm in ARMS:
-                inc_cats = CATS if arm in ("U", "S") else [c for c in CATS if c in XFULL]
-                parsed_s = {}
-                for k in disp_raw_keys:
-                    exp_sum = sum(gt["raw_tok"][(m, c, "both_finished")][f"{k}_{arm}"] for c in inc_cats)
-                    if srow[scol]["text"] != fmt_int(exp_sum):
-                        mismatches.append(("sum_raw_tok", m_sel, m, arm, k, srow[scol]["text"], fmt_int(exp_sum)))
-                    parsed_s[k] = int(srow[scol]["text"].replace(",", ""))
-                    num_cells += 1
-                    scol += 1
-                if parsed_s["consolidated_output"] != parsed_s["sole_output"] + parsed_s["reasoning"]:
-                    mismatches.append(("dom_sum_cons_ne_sole_plus_reas", arm, parsed_s))
-                raw_additivity_checks += 1
-            for e in eds_all:
-                pair = f"{e} vs U"
-                inc_cats = CATS if e == "S" else [c for c in CATS if c in XFULL]
-                n_in = sum(gt["comp_tok"][(m, c, pair, "input")]["n"] for c in inc_cats)
-                exp_5 = [
-                    fmt_p(sum(gt["comp_tok"][(m, c, pair, "input")]["n"] * gt["comp_tok"][(m, c, pair, "input")]["p_perm"] for c in inc_cats) / n_in),
-                    fmt_p(sum(gt["comp_tok"][(m, c, pair, "input")]["n"] * gt["comp_thr"][(m, c, pair, "input", 0.1)]["p"] for c in inc_cats) / n_in),
-                    fmt_p(sum(gt["comp_tok"][(m, c, pair, "input")]["n"] * gt["comp_thr"][(m, c, pair, "input", 0.15)]["p"] for c in inc_cats) / n_in),
-                    fmt_p(sum(gt["comp_tok"][(m, c, pair, "input")]["n"] * gt["comp_thr"][(m, c, pair, "input", 0.2)]["p"] for c in inc_cats) / n_in),
-                    fmt_signed_pct(sum(gt["comp_tok"][(m, c, pair, "input")]["n"] * gt["comp_tok"][(m, c, pair, "input")]["lo_pct"] for c in inc_cats) / n_in),
-                ]
-                for val in exp_5:
-                    if srow[scol]["text"] != val or "sig" in srow[scol]["cls"]:
-                        mismatches.append(("sum_tok_in", m_sel, m, pair, srow[scol], val))
-                    num_cells += 1
-                    scol += 1
-                for okey in out_comp_keys:
-                    def_cats = [c for c in inc_cats if gt["comp_tok"][(m, c, pair, okey)]["defined"]]
-                    if not def_cats:
-                        if "na" not in srow[scol]["cls"]:
-                            mismatches.append(("sum_tok_out_na", m_sel, m, pair, okey, srow[scol]))
-                        na_cells += 1
-                        scol += 1
-                    else:
-                        no = sum(gt["comp_tok"][(m, c, pair, okey)]["n"] for c in def_cats)
-                        val = fmt_p(sum(gt["comp_tok"][(m, c, pair, okey)]["n"] * gt["comp_tok"][(m, c, pair, okey)]["p_perm_two"] for c in def_cats) / no)
-                        if srow[scol]["text"] != val or "sig" in srow[scol]["cls"]:
-                            mismatches.append(("sum_tok_out", m_sel, m, pair, okey, srow[scol], val))
-                        num_cells += 1
-                        scol += 1
-        assert scol == len(srow)
+        assert not tbl["hasSummaryRow"], f"Summary row still rendered on Token save ({m_sel})"
+        assert len(tbl["rows"]) == len(CATS), f"Expected 14 set rows on Token save ({m_sel}), got {len(tbl['rows'])}"
 
     for key, tbl in dump["accuracy"].items():
         if tbl["headerOverlap"]:
@@ -905,36 +854,8 @@ def verify_dom(dump: dict, gt: dict) -> dict:
                         num_cells += 1
                     col += 1
             assert col == len(row)
-        assert len(tbl["rows"]) == len(CATS) + 1
-        srow = tbl["rows"][len(CATS)]
-        assert srow[0]["text"].startswith("All cases")
-        scol = 1
-        for m in modes:
-            rule = ("all_ids" if m == "on" else "both_finished") if p_sel == "auto" else p_sel
-            n_all = sum(gt["raw"][(m, c, rule)]["n_U"] for c in CATS)
-            if srow[scol]["text"] != fmt_int(n_all):
-                mismatches.append(("sum_acc_n", key, m, srow[scol]["text"], fmt_int(n_all)))
-            num_cells += 1
-            scol += 1
-            for arm in ARMS:
-                inc_cats = CATS if arm in ("U", "S") else [c for c in CATS if c in XFULL]
-                na = sum(gt["raw"][(m, c, rule)][f"n_{arm}"] for c in inc_cats)
-                ca = sum(gt["raw"][(m, c, rule)][f"c_{arm}"] for c in inc_cats)
-                exp_txt = fmt_pct(100.0 * ca / na)
-                if srow[scol]["text"] != exp_txt:
-                    mismatches.append(("sum_acc_raw", key, m, arm, srow[scol]["text"], exp_txt))
-                num_cells += 1
-                scol += 1
-            for e in eds_all:
-                pair = f"{e} vs U"
-                inc_cats = CATS if e == "S" else [c for c in CATS if c in XFULL]
-                npair = sum(gt["acc"][(m, c, rule, pair)]["n"] for c in inc_cats)
-                wp = sum(gt["acc"][(m, c, rule, pair)]["n"] * gt["acc"][(m, c, rule, pair)]["p"] for c in inc_cats) / npair
-                if srow[scol]["text"] != fmt_p(wp) or "sig" in srow[scol]["cls"]:
-                    mismatches.append(("sum_acc_p", key, m, pair, srow[scol], fmt_p(wp)))
-                num_cells += 1
-                scol += 1
-        assert scol == len(srow)
+        assert not tbl["hasSummaryRow"], f"Summary row still rendered on Accuracy ({key})"
+        assert len(tbl["rows"]) == len(CATS), f"Expected 14 set rows on Accuracy ({key}), got {len(tbl['rows'])}"
 
     return {
         "states": len(dump["tokens"]) + len(dump["accuracy"]),

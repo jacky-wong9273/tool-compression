@@ -1,7 +1,7 @@
 # Research Documentation — Controlled Tool-Description Compression Study (14-Set BFCL v4 Thinking-On & Thinking-Off)
 
 - **Settlement Status:** `official_settlement: false` (cleaned reporting package; **not** official settlement under Evaluation Protocol v1.1 and **not** a READY claim)
-- **Reporting Dashboard:** [`reporting/dashboard.html`](dashboard.html) (`SHA-256: 7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179`)
+- **Reporting Dashboard:** [`reporting/dashboard.html`](dashboard.html) (`SHA-256: 6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991`)
 - **Canonical Per-Case Data:**
   - [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) (`SHA-256: 90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f`)
   - [`studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv) (`SHA-256: 0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6`)
@@ -89,10 +89,9 @@ The benchmark catalog contains **14 scoring sets** totaling **3,127 scoring case
        - Hypotheses: $H_0$: token use is the same; $H_1$: token use is not the same.
        - One two-tailed paired within-case sign-flip p-value per set for each output component (`|new_U − new_A| ≥ |ΣU − ΣA|` using the same sign-flip machinery and SHA-256 seeds extended to two sides, decision level $p = 0.05$; full table in [`DASHBOARD_PERSPECTIVES_AUDIT.md`](DASHBOARD_PERSPECTIVES_AUDIT.md)).
        - **Zero-control-sum `NA` rule:** On `thinking-off` `Reasoning`, $\sum \text{reasoning}_U = 0$ on every set; all `thinking-off` `Reasoning` test cells are marked `NA` with zero invented p-values.
-3. **All-Cases `n`-Weighted Summary Row (`Results → Token save` & `Results → Accuracy`):**
-   - Both views include an `All cases` summary row below the 14 sets, weighting by set `n` and excluding `NA` cells (`14` sets / `n = 3,127` for `U` and `S`; `2` defined sets `memory_kv` + `memory_vector` / `n = 310` for `X` and `SX`, labeled visibly inside each cell). Raw accuracy and raw token-use summary cells equal the pooled values across included cases; p-value and `@ p=0.05` summary cells display descriptive `n`-weighted averages of the defined set-level values (labeled as `n`-weighted averages, not new pooled hypothesis tests; diagonal `NA` where `0` sets are defined, as on `thinking-off` `Reasoning`). See [`INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md) for the review of set-level input-save patterns.
-4. **Retained Non-Displayed Packet Records (`Total tokens`, `Pre-payload`, `Independence`, and `S vs X`):**
-   - `Overview`, `Exploratory analysis → Independence`, `S vs X`, and separate `Total tokens` test blocks are not shown in dashboard navigation or views; their underlying records remain preserved in `#packet` and the derived statistical tables in `raw-data/`.
+     - See [`INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md) for the review of set-level input-save patterns (`memory_rec_sum`, `live_parallel`, and `memory_vector`).
+3. **Retained Non-Displayed Packet Records (`Total tokens`, `Pre-payload`, `Independence`, and `S vs X`):**
+   - Both result dashboards display only the `14` scoring-set rows (no `All cases` summary row). `Overview`, `Exploratory analysis → Independence`, `S vs X`, and separate `Total tokens` test blocks are not shown in dashboard navigation or views; their underlying records remain preserved in `#packet` and the derived statistical tables in `raw-data/`.
 
 ---
 

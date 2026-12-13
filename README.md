@@ -13,7 +13,7 @@ All reporting results count **succeeded-run tokens only** (exact integer provide
 ### Dashboard
 
 - **Reporting dashboard (`Token save` & `Accuracy` perspectives, self-contained HTML):** [`reporting/dashboard.html`](reporting/dashboard.html)
-  - SHA-256: `7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179` (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))
+  - SHA-256: `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))
   - Open directly in any browser (no local web server or network access needed).
 
 ### Documentation (Three Kinds)
@@ -23,8 +23,9 @@ All reporting results count **succeeded-run tokens only** (exact integer provide
 3. **How-to documentation** (100% offline commands and file paths to verify and reproduce the cleaned CSVs, statistical tables, and reporting dashboard with zero paid calls): [`reporting/HOW_TO_REPRODUCE.md`](reporting/HOW_TO_REPRODUCE.md)
 
 Supporting audit & cleanup records:
+- Summary-row removal audit (confirms removal of the `All cases` summary row from both `Token save` and `Accuracy` and `0` drift across all `14` scoring-set rows vs. `0bfacec`): [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](reporting/SUMMARY_ROW_REMOVAL_AUDIT.md)
 - Input token-save explanation hypotheses review (`memory_rec_sum`, `live_parallel`, and `memory_vector`): [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md)
-- Independent dashboard perspectives, summary-row & two-sided output test audit (`0` mismatches across `3,840` rendered cells, `12` DOM states, `3,016` packet checks, `65` heading tooltips, and `9` collapsible sections): [`reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`](reporting/DASHBOARD_PERSPECTIVES_AUDIT.md)
+- Independent dashboard perspectives & two-sided output test audit (`0` mismatches across `3,584` rendered cells, `12` DOM states, `2,884` packet checks, `65` heading tooltips, and `9` collapsible sections): [`reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`](reporting/DASHBOARD_PERSPECTIVES_AUDIT.md)
 - Prior split-dashboard layout & number audit: [`reporting/DASHBOARD_SPLIT_AUDIT.md`](reporting/DASHBOARD_SPLIT_AUDIT.md)
 - Reporting cleanup report: [`REPORTING_CLEANUP.md`](REPORTING_CLEANUP.md)
 - Independent p-value audit of prior combined snapshot (`0` mismatches across `2,342` records): [`studies/consolidated-2026-12-11/dashboards/pvalue-audit-token-split-2026-12-12/PVALUE_AUDIT.md`](studies/consolidated-2026-12-11/dashboards/pvalue-audit-token-split-2026-12-12/PVALUE_AUDIT.md)

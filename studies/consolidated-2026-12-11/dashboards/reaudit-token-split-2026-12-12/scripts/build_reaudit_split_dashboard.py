@@ -1032,194 +1032,6 @@ def compute_independence_accuracy(sub: pd.DataFrame, mode: str, scope: str, rule
     }
 
 
-def compute_summary_accuracy_row(
-    raw_rows_mode_rule: list[dict],
-    acc_ctrl_rows_mode_rule: list[dict],
-    mode: str,
-    rule: str,
-) -> dict:
-    """Compute the All-cases n-weighted summary row for the Accuracy dashboard.
-
-    - Raw accuracy (U, S, X, SX): n-weighted average of set accuracies across non-NA sets,
-      which equals the exact pooled accuracy across included cases (14 sets / n=3,127 for U, S;
-      2 defined sets memory_kv & memory_vector / n=310 for X, SX, excluding 12 NA sets).
-    - McNemar p-value columns (S vs U, X vs U, SX vs U): descriptive n-weighted average of
-      defined set-level McNemar p-values (not a new pooled hypothesis test).
-    """
-    n_all = int(sum(int(r["n_U"]) for r in raw_rows_mode_rule))
-    rec: dict = {
-        "thinking_mode": mode,
-        "scope": "ALL_CASES_SUMMARY",
-        "pairing_rule": rule,
-        "total_catalog_sets": len(CATS),
-        "n_all_sets": n_all,
-        "official_settlement": False,
-        "arms": {},
-        "comparisons": {},
-    }
-    for a in ARMS:
-        inc = [r for r in raw_rows_mode_rule if (a in ("U", "S") or r["x_full_application"])]
-        def_sets = len(inc)
-        excl_sets = len(CATS) - def_sets
-        na = int(sum(int(r[f"n_{a}"]) for r in inc))
-        ca = int(sum(int(r[f"correct_{a}"]) for r in inc))
-        pooled_pct = 100.0 * ca / na
-        w_avg_pct = float(sum(int(r[f"n_{a}"]) * float(r[f"acc_{a}_pct"]) for r in inc) / na)
-        if abs(pooled_pct - w_avg_pct) > 1e-11:
-            raise ValueError(f"Summary accuracy pooled vs n-weighted mismatch on {mode} {rule} {a}")
-        rec["arms"][a] = {
-            "defined_sets": def_sets,
-            "excluded_na_sets": excl_sets,
-            "included_scopes": [r["scope"] for r in inc],
-            "n": na,
-            "correct": ca,
-            "pooled_acc_pct": float(pooled_pct),
-            "n_weighted_acc_pct": w_avg_pct,
-        }
-    for e, b in CONTROL_PAIRS:
-        pair = f"{e} vs {b}"
-        inc_p = [r for r in acc_ctrl_rows_mode_rule if r["pair"] == pair and r["x_applicable"]]
-        def_sets = len(inc_p)
-        excl_sets = len(CATS) - def_sets
-        npair = int(sum(int(r["n"]) for r in inc_p))
-        w_p = float(sum(int(r["n"]) * float(r["p_two_sided"]) for r in inc_p) / npair)
-        rec["comparisons"][pair] = {
-            "defined_sets": def_sets,
-            "excluded_na_sets": excl_sets,
-            "included_scopes": [r["scope"] for r in inc_p],
-            "n": npair,
-            "p_two_sided_n_weighted_avg": w_p,
-            "aggregation_kind": "n_weighted_average_of_set_p_values_not_pooled_test",
-        }
-    return rec
-
-
-def compute_summary_tokens_row(
-    raw_tok_rows_mode: list[dict],
-    comp_ctrl_rows_mode: list[dict],
-    comp_thr_rows_mode: list[dict],
-    out_two_rows_mode: list[dict],
-    mode: str,
-) -> dict:
-    """Compute the All-cases n-weighted summary row for the Token save dashboard.
-
-    - Raw token use (U, S, X, SX x Input, Reasoning, Out excl. reas., Cons. out):
-      weight is each included set's n, so the cohort summary equals the pooled token sum across
-      the included cases (and pooled per-case mean = Σ(n_s * per_case_s) / Σn_s), excluding
-      the 12 NA sets on X and SX (retaining memory_kv & memory_vector, n=310).
-    - Input 5-column tests (0%, 10%, 15%, 20%, @ p=0.05) and Output 3-column 2-sided p-values:
-      descriptive n-weighted average of the defined (non-NA) set-level values in each column
-      (not a new pooled hypothesis test; NA when 0 sets are defined, e.g. thinking-off Reasoning).
-    """
-    n_all = int(sum(int(r["n_U"]) for r in raw_tok_rows_mode))
-    rec: dict = {
-        "thinking_mode": mode,
-        "scope": "ALL_CASES_SUMMARY",
-        "pairing_rule": "both_finished",
-        "total_catalog_sets": len(CATS),
-        "n_all_sets": n_all,
-        "official_settlement": False,
-        "raw_arms": {},
-        "comparisons": {},
-    }
-    for a in ARMS:
-        inc = [r for r in raw_tok_rows_mode if (a in ("U", "S") or r["x_full_application"])]
-        def_sets = len(inc)
-        excl_sets = len(CATS) - def_sets
-        na = int(sum(int(r[f"n_{a}"]) for r in inc))
-        bills = int(sum(int(r[f"bills_{a}"]) for r in inc))
-        rep_bills = int(sum(int(r[f"reasoning_reported_bills_{a}"]) for r in inc))
-        arm_d: dict = {
-            "defined_sets": def_sets,
-            "excluded_na_sets": excl_sets,
-            "included_scopes": [r["scope"] for r in inc],
-            "n": na,
-            "bills": bills,
-            "reasoning_reported_bills": rep_bills,
-        }
-        for ckey in ("input", "reasoning", "sole_output", "consolidated_output", "total"):
-            psum = int(sum(int(r[f"{ckey}_sum_{a}"]) for r in inc))
-            pper = float(psum / na)
-            wper = float(sum(int(r[f"n_{a}"]) * float(r[f"{ckey}_per_case_{a}"]) for r in inc) / na)
-            if abs(pper - wper) > 1e-9:
-                raise ValueError(f"Summary raw token per-case mismatch on {mode} {a} {ckey}")
-            arm_d[f"{ckey}_sum"] = psum
-            arm_d[f"{ckey}_per_case"] = pper
-        if arm_d["sole_output_sum"] + arm_d["reasoning_sum"] != arm_d["consolidated_output_sum"]:
-            raise ValueError(f"Summary output additivity failed on {mode} {a}")
-        if arm_d["input_sum"] + arm_d["consolidated_output_sum"] != arm_d["total_sum"]:
-            raise ValueError(f"Summary total additivity failed on {mode} {a}")
-        rec["raw_arms"][a] = arm_d
-
-    for e, b in CONTROL_PAIRS:
-        pair = f"{e} vs {b}"
-        inc_in = [
-            r for r in comp_ctrl_rows_mode
-            if r["pair"] == pair and r["component"] == "input" and r["x_applicable"] and r["ratio_defined"]
-        ]
-        in_def = len(inc_in)
-        in_excl = len(CATS) - in_def
-        in_n = int(sum(int(r["n"]) for r in inc_in))
-        w_p0 = float(sum(int(r["n"]) * float(r["p_perm_one_sided_saving_gt_0"]) for r in inc_in) / in_n)
-        w_bnd = float(sum(int(r["n"]) * float(r["boot_lower_95_one_sided_pct"]) for r in inc_in) / in_n)
-        in_thrs: dict[str, float] = {}
-        for thr_int, thr in THRESHOLD_PCTS_INT:
-            inc_t = [
-                r for r in comp_thr_rows_mode
-                if r["pair"] == pair
-                and r["component"] == "input"
-                and r["threshold"] == thr
-                and r["x_applicable"]
-                and r["ratio_defined"]
-            ]
-            if len(inc_t) != in_def or int(sum(int(r["n"]) for r in inc_t)) != in_n:
-                raise ValueError(f"Summary threshold alignment mismatch on {mode} {pair} {thr_int}")
-            in_thrs[str(thr_int)] = float(
-                sum(int(r["n"]) * float(r["p_one_sided_gt_threshold"]) for r in inc_t) / in_n
-            )
-
-        out_d: dict[str, dict] = {}
-        for okey in ("reasoning", "sole_output", "consolidated_output"):
-            inc_o = [
-                r for r in out_two_rows_mode
-                if r["pair"] == pair and r["component"] == okey and r["x_applicable"] and r["component_defined"]
-            ]
-            odef = len(inc_o)
-            oexcl = len(CATS) - odef
-            on_cnt = int(sum(int(r["n"]) for r in inc_o))
-            wp_out = (
-                float(sum(int(r["n"]) * float(r["p_perm_two_sided"]) for r in inc_o) / on_cnt)
-                if odef > 0 and on_cnt > 0
-                else None
-            )
-            out_d[okey] = {
-                "defined": odef > 0,
-                "defined_sets": odef,
-                "excluded_na_sets": oexcl,
-                "included_scopes": [r["scope"] for r in inc_o],
-                "n": on_cnt,
-                "p_perm_two_sided_n_weighted_avg": wp_out,
-                "aggregation_kind": "n_weighted_average_of_set_p_values_not_pooled_test",
-            }
-
-        rec["comparisons"][pair] = {
-            "input": {
-                "defined_sets": in_def,
-                "excluded_na_sets": in_excl,
-                "included_scopes": [r["scope"] for r in inc_in],
-                "n": in_n,
-                "p0_n_weighted_avg": w_p0,
-                "p10_n_weighted_avg": in_thrs["10"],
-                "p15_n_weighted_avg": in_thrs["15"],
-                "p20_n_weighted_avg": in_thrs["20"],
-                "bound_at_p05_pct_n_weighted_avg": w_bnd,
-                "aggregation_kind": "n_weighted_average_of_set_values_not_pooled_test",
-            },
-            "output": out_d,
-        }
-    return rec
-
-
 def build_packet(df: pd.DataFrame, df_s0: pd.DataFrame, df_c: pd.DataFrame, comp_sha: str) -> dict:
     _USED_SEEDS.clear()
     if len(df) != 6254 or len(df_s0) != 6254 or len(df_c) != 6254:
@@ -1256,8 +1068,6 @@ def build_packet(df: pd.DataFrame, df_s0: pd.DataFrame, df_c: pd.DataFrame, comp
     svx_comp_tok_rows = []
     svx_comp_thr_rows = []
     lc_base_rows = []
-    summary_acc_rows = []
-    summary_tok_rows = []
 
     for mode in MODES:
         dm = df[df["thinking_mode"] == mode]
@@ -1337,23 +1147,10 @@ def build_packet(df: pd.DataFrame, df_s0: pd.DataFrame, df_c: pd.DataFrame, comp
 
         lc_base_rows.append(compute_long_context_vs_matched_base(dm, mode))
 
-        for rule in RULES:
-            mode_rule_raw = [r for r in raw_rows if r["thinking_mode"] == mode and r["pairing_rule"] == rule]
-            mode_rule_acc = [r for r in acc_ctrl_rows if r["thinking_mode"] == mode and r["pairing_rule"] == rule]
-            summary_acc_rows.append(compute_summary_accuracy_row(mode_rule_raw, mode_rule_acc, mode, rule))
-
-        mode_raw_tok = [r for r in raw_tok_rows if r["thinking_mode"] == mode and r["pairing_rule"] == "both_finished"]
-        mode_comp_tok = [r for r in comp_ctrl_rows if r["thinking_mode"] == mode]
-        mode_comp_thr = [r for r in comp_thr_ctrl_rows if r["thinking_mode"] == mode]
-        mode_out_two = [r for r in out_two_sided_ctrl_rows if r["thinking_mode"] == mode]
-        summary_tok_rows.append(
-            compute_summary_tokens_row(mode_raw_tok, mode_comp_tok, mode_comp_thr, mode_out_two, mode)
-        )
-
     packet = {
         "official_settlement": False,
         "title": "Tool compression",
-        "snapshot": "Token-save & accuracy dashboard perspectives with all-cases n-weighted summary row · 13 Dec 2026",
+        "snapshot": "Token-save & accuracy dashboard perspectives with one-sided input save & two-sided output sign-flip tests · 13 Dec 2026",
         "raw_csv_sha256": EXPECTED_RAW_SHA256,
         "step0_csv_sha256": EXPECTED_STEP0_SHA256,
         "components_csv_sha256": comp_sha,
@@ -1421,8 +1218,6 @@ def build_packet(df: pd.DataFrame, df_s0: pd.DataFrame, df_c: pd.DataFrame, comp
             "s_vs_x_component_tokens": {"source": "raw-data/per_case_token_components.csv", "records": svx_comp_tok_rows},
             "s_vs_x_component_thresholds": {"source": "raw-data/per_case_token_components.csv", "records": svx_comp_thr_rows},
             "long_context_vs_matched_base": {"source": "raw-data/per_case_accuracy_tokens.csv", "records": lc_base_rows},
-            "summary_accuracy": {"source": "raw-data/per_case_accuracy_tokens.csv", "records": summary_acc_rows},
-            "summary_tokens": {"source": "raw-data/per_case_token_components.csv", "records": summary_tok_rows},
         },
     }
 
@@ -1529,21 +1324,6 @@ table.mx td.na{
 }
 table.mx td.sig{background:var(--sig-bg)}
 table.mx td.sig .p{color:var(--sig);font-weight:600}
-table.mx tr.sum-row td{border-top:2px solid var(--line-strong);background:#f4f2ec;height:42px;padding:4px 8px;font-weight:600}
-table.mx tr.sum-row td.l{background:#eeece5;line-height:1.2}
-table.mx tr.sum-row td.out-cell{background:#edf2f7}
-table.mx tr.sum-row td.bnd{background:#efede4}
-table.mx tr.sum-row td.col-collapsed{background:var(--surface-2);padding:0 2px}
-table.mx tr.sum-row td.na{
-  background:
-    linear-gradient(to top right, transparent calc(50% - 0.8px), var(--na-line) 50%, transparent calc(50% + 0.8px)),
-    var(--na);
-  padding:0 8px;
-}
-.sum-lbl{display:block;font-size:12px;font-weight:600;color:var(--ink)}
-.sum-sub{display:block;font-family:var(--sans);font-size:9.5px;font-weight:500;color:var(--muted);margin-top:1px;white-space:nowrap}
-.sum-tag{display:block;font-family:var(--sans);font-size:9.5px;font-weight:500;color:var(--muted);line-height:1.15;margin-top:1px;white-space:nowrap}
-.sum-tag.xsub{color:var(--accent)}
 .subn{display:inline-block;font-family:var(--sans);font-size:10px;color:var(--accent);background:var(--accent-soft);border-radius:3px;padding:0 4px;margin-right:5px;vertical-align:1px}
 .hyp{font-size:10px;font-weight:500;color:var(--muted);display:block;margin-top:2px}
 .tog{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line-2);border-radius:5px;background:var(--surface);font-size:12px;color:var(--ink-2)}
@@ -1825,22 +1605,9 @@ table.mx tr.sum-row td.na{
     DS.long_context_vs_matched_base.records.forEach((r) => {
       lcBase.set([r.thinking_mode, r.scope, r.pair].join("|"), r);
     });
-    const sumAcc = new Map();
-    if (DS.summary_accuracy) {
-      DS.summary_accuracy.records.forEach((r) => {
-        sumAcc.set([r.thinking_mode, r.pairing_rule].join("|"), r);
-      });
-    }
-    const sumTok = new Map();
-    if (DS.summary_tokens) {
-      DS.summary_tokens.records.forEach((r) => {
-        sumTok.set(r.thinking_mode, r);
-      });
-    }
     return {
       raw, rawTok, acc, tok, thr, preThr, compTok, compThr, outTwoSided,
       indT, indCompT, indA, sxAcc, sxTok, sxThr, sxPreThr, sxCompTok, sxCompThr, lcBase,
-      sumAcc, sumTok,
     };
   }
 
@@ -2079,8 +1846,8 @@ table.mx tr.sum-row td.na{
     const modes = viewModes();
     const one = modes.length === 1;
     const title = `Token save · ${one ? "thinking " + modes[0] : "side by side"}`;
-    const pageTip = "Shows per-set succeeded-run raw token sums for U, S, X, and SX (Input and grouped Output: Reasoning, Out excl. reasoning, Consolidated output), followed by one hypothesis section per editor comparison vs control U (S vs U, X vs U, SX vs U) on identical both_finished case_ids, plus an All-cases n-weighted summary row at the bottom (pooled totals across defined sets for raw token use; descriptive n-weighted averages across non-NA sets — not a new pooled hypothesis test — for p-values and @ p=0.05 bounds; X and SX summarize memory_kv and memory_vector, n = 310). Input tests: H0: no token save; H1: token save (one-tailed, decision level p = 0.05; 0%, 10%, 15%, 20%, and 95% lower bound @ p=0.05). Output tests: H0: token use is the same; H1: token use is not the same (two-tailed paired within-case sign-flip test on each output component, decision level p = 0.05).";
-    const sub = `14 scoring sets plus an All-cases n-weighted summary row vs control U (same thinking mode, identical case_ids, pairing = both_finished; prerequisites &amp; failed-try sessions excluded). Raw token sums for U, S, X, SX across Input and grouped Output (Reasoning, Out excl. reasoning, Consolidated output), followed by one hypothesis section per editor comparison (S vs U, X vs U, SX vs U) with one-tailed Input token-save tests and two-tailed Output token-use tests at p = 0.05.`;
+    const pageTip = "Shows per-set succeeded-run raw token sums for U, S, X, and SX (Input and grouped Output: Reasoning, Out excl. reasoning, Consolidated output), followed by one hypothesis section per editor comparison vs control U (S vs U, X vs U, SX vs U) on identical both_finished case_ids. Input tests: H0: no token save; H1: token save (one-tailed, decision level p = 0.05; 0%, 10%, 15%, 20%, and 95% lower bound @ p=0.05). Output tests: H0: token use is the same; H1: token use is not the same (two-tailed paired within-case sign-flip test on each output component, decision level p = 0.05).";
+    const sub = `14 scoring sets vs control U (same thinking mode, identical case_ids, pairing = both_finished; prerequisites &amp; failed-try sessions excluded). Raw token sums for U, S, X, SX across Input and grouped Output (Reasoning, Out excl. reasoning, Consolidated output), followed by one hypothesis section per editor comparison (S vs U, X vs U, SX vs U) with one-tailed Input token-save tests and two-tailed Output token-use tests at p = 0.05.`;
 
     const sections = [];
     ARMS_ALL.forEach((a) => {
@@ -2200,88 +1967,11 @@ table.mx tr.sum-row td.na{
       return html;
     }
 
-    function summaryCellsForTokensMode(m) {
-      const st = IX.sumTok.get(m);
-      let html = "";
-      sections.forEach((s) => {
-        if (isCollapsed(s.secKey)) {
-          html += collapsedBodyCell(s.plain, true);
-          return;
-        }
-        if (s.kind === "raw") {
-          const arm = s.arm;
-          const ad = st ? st.raw_arms[arm] : null;
-          const isXSub = arm === "X" || arm === "SX";
-          const tagTxt = isXSub ? `${ad ? ad.defined_sets : 2} sets · n=${ad ? fmtInt(ad.n) : "310"}` : `pooled · n=${ad ? fmtInt(ad.n) : "3,127"}`;
-          const tagCls = isXSub ? "sum-tag xsub" : "sum-tag";
-          const scopeNote = isXSub
-            ? `defined sets only: memory_kv & memory_vector (${ad ? ad.defined_sets : 2}/${CATS.length} sets, n = ${ad ? fmtInt(ad.n) : "310"}; ${ad ? ad.excluded_na_sets : 12} NA sets excluded)`
-            : `all ${ad ? ad.defined_sets : 14}/${CATS.length} scoring sets (n = ${ad ? fmtInt(ad.n) : "3,127"})`;
-          RAW_TOK_COLS.forEach(([ckey, _clab, cdesc, isOut, isOutFirst], k) => {
-            const sumVal = ad ? ad[`${ckey}_sum`] : null;
-            const perCase = ad ? ad[`${ckey}_per_case`] : null;
-            const tip = ad
-              ? `thinking-${m} · All cases summary · arm ${arm} · ${cdesc} · pooled sum across included cases = ${fmtInt(sumVal)} (n-weighted per-case mean = ${fmtUnsignedTok(perCase)} tok/case across ${fmtInt(ad.bills)} bills) · ${scopeNote} · pairing = both_finished`
-              : "";
-            const cls = "num" + (k === 0 ? " sep" : "") + (isOut ? " out-cell" : "") + (isOutFirst ? " out-first" : "");
-            html += `<td class="${cls}" title="${esc(tip)}"><span class="v">${esc(fmtInt(sumVal))}</span><span class="${tagCls}">${esc(tagTxt)}</span></td>`;
-          });
-          return;
-        }
-        const e = s.editor;
-        const pair = e + " vs U";
-        const cmp = st ? st.comparisons[pair] : null;
-        const inD = cmp ? cmp.input : null;
-        const isXSub = e === "X" || e === "SX";
-        const tagTxt = isXSub ? `n-wt · n=${inD ? fmtInt(inD.n) : "310"}` : "n-wt avg";
-        const tagCls = isXSub ? "sum-tag xsub" : "sum-tag";
-        const scopeNote = isXSub
-          ? `2/14 defined sets: memory_kv & memory_vector (n = ${inD ? fmtInt(inD.n) : "310"}; 12 NA sets excluded)`
-          : `14/14 defined sets (n = ${inD ? fmtInt(inD.n) : "3,127"}; 0 NA sets excluded)`;
-        const inVals = [
-          ["0%", inD ? inD.p0_n_weighted_avg : null, false],
-          ["10%", inD ? inD.p10_n_weighted_avg : null, false],
-          ["15%", inD ? inD.p15_n_weighted_avg : null, false],
-          ["20%", inD ? inD.p20_n_weighted_avg : null, false],
-          ["@ p=0.05", inD ? inD.bound_at_p05_pct_n_weighted_avg : null, true],
-        ];
-        inVals.forEach(([colLab, val, isBnd], k) => {
-          const fmtVal = isBnd ? fmtSignedPct(val, 1) : fmtP(val);
-          const kindDesc = isBnd
-            ? "n-weighted average of set-level @ p=0.05 lower bounds"
-            : `n-weighted average of set-level Input ${colLab} p-values`;
-          const tip = `thinking-${m} · All cases summary · ${pair} · Input ${colLab} · ${kindDesc} across ${scopeNote} · pairing = both_finished · descriptive n-weighted average, not a new pooled hypothesis test`;
-          const cls = "num" + (k === 0 ? " sep" : "") + (isBnd ? " bnd" : "");
-          html += `<td class="${cls}" title="${esc(tip)}"><span class="v">${esc(fmtVal)}</span><span class="${tagCls}">${esc(tagTxt)}</span></td>`;
-        });
-        OUTPUT_TEST_COLS.forEach(([okey, olab, _odesc, isOutFirst]) => {
-          const od = cmp && cmp.output ? cmp.output[okey] : null;
-          const extraCls = isOutFirst ? "out-first" : "";
-          if (!od || !od.defined) {
-            const naTip = `NA — thinking-${m} · All cases summary · ${pair} · Output ${olab} · 0/${CATS.length} defined numeric sets (all set cells are NA because control U reasoning sum is 0 or X is masked)`;
-            html += naCell(null, false, naTip, extraCls);
-            return;
-          }
-          const oScopeNote = isXSub
-            ? `${od.defined_sets}/${CATS.length} defined sets: memory_kv & memory_vector (n = ${fmtInt(od.n)}; ${od.excluded_na_sets} NA sets excluded)`
-            : `${od.defined_sets}/${CATS.length} defined sets (n = ${fmtInt(od.n)}; ${od.excluded_na_sets} NA sets excluded)`;
-          const oTag = isXSub ? `n-wt · n=${fmtInt(od.n)}` : "n-wt avg";
-          const tip = `thinking-${m} · All cases summary · ${pair} · Output ${olab} · n-weighted average of set-level 2-tailed sign-flip p-values across ${oScopeNote} · pairing = both_finished · descriptive n-weighted average, not a new pooled hypothesis test`;
-          const cls = "num out-cell" + (isOutFirst ? " out-first" : "");
-          html += `<td class="${cls}" title="${esc(tip)}"><span class="v">${esc(fmtP(od.p_perm_two_sided_n_weighted_avg))}</span><span class="${tagCls}">${esc(oTag)}</span></td>`;
-        });
-      });
-      return html;
-    }
-
-    const sumTokTip = "All cases summary (weighted by set n, excluding NA cells): Raw token use equals the pooled succeeded-run token sum across included cases (all 14 sets / n = 3,127 for U & S; memory_kv & memory_vector / n = 310 for X & SX). P-value and @ p=0.05 cells show the n-weighted average of defined set-level values in each column (not a new pooled hypothesis test).";
-    const setRows = CATS.map((scope) => {
+    const body = CATS.map((scope) => {
       const rawOn = IX.raw.get(["on", scope, "both_finished"].join("|"));
       const setTip = rawOn ? `${scope} · n = ${rawOn.n_U} scoring cases` : scope;
       return `<tr><td class="l" title="${esc(setTip)}">${esc(scope)}</td>${modes.map((m) => cellsForMode(scope, m)).join("")}</tr>`;
     }).join("");
-    const sumTokRow = `<tr class="sum-row" data-row="summary"><td class="l" title="${esc(sumTokTip)}"><span class="sum-lbl">All cases</span><span class="sum-sub">n-wt avg · X, SX: 2 sets (n=310)</span></td>${modes.map((m) => summaryCellsForTokensMode(m)).join("")}</tr>`;
-    const body = setRows + sumTokRow;
 
     const thead = `
       <tr>
@@ -2292,7 +1982,7 @@ table.mx tr.sum-row td.na{
       <tr class="sub2">${groupHead()}</tr>
       <tr class="sub3">${leafHead()}</tr>`;
 
-    const footTxt = `Same-ground rule: identical scoring case_ids within each thinking mode (pairing = both_finished; 0 unfinished slots across 3,127 cases/mode). Raw token use shows Input = prompt_tokens and grouped Output: Reasoning, Out (excl. reas.) = output − reasoning, Cons. out = provider output_tokens. Hypothesis sections (S vs U, X vs U, SX vs U) test Input on the left (one-tailed, H0: no token save, H1: token save: 0% sign-flip, 10%/15%/20% case bootstrap on exact input tokens, @ p=0.05 95% lower bound) and grouped Output on the right (two-tailed paired sign-flip p-value, H0: token use is the same, H1: token use is not the same). Decision level p = 0.05 (green: set-level p &lt; 0.05). All cases summary row weights by set n excluding NA cells (pooled totals on raw token use; descriptive n-weighted averages — not new pooled hypothesis tests — on p-values and @ p=0.05; X &amp; SX use memory_kv &amp; memory_vector, n = 310).`;
+    const footTxt = `Same-ground rule: identical scoring case_ids within each thinking mode (pairing = both_finished; 0 unfinished slots across 3,127 cases/mode). Raw token use shows Input = prompt_tokens and grouped Output: Reasoning, Out (excl. reas.) = output − reasoning, Cons. out = provider output_tokens. Hypothesis sections (S vs U, X vs U, SX vs U) test Input on the left (one-tailed, H0: no token save, H1: token save: 0% sign-flip, 10%/15%/20% case bootstrap on exact input tokens, @ p=0.05 95% lower bound) and grouped Output on the right (two-tailed paired sign-flip p-value, H0: token use is the same, H1: token use is not the same). Decision level p = 0.05 (green: p &lt; 0.05). Diagonal NA where X &lt; 100% or control sum is 0.`;
 
     return `${headHtml(title, sub, pageTip)}
       ${filtersHtml()}
@@ -2307,8 +1997,8 @@ table.mx tr.sum-row td.na{
     const modes = viewModes();
     const one = modes.length === 1;
     const title = `Accuracy · ${one ? "thinking " + modes[0] : "side by side"}`;
-    const pageTip = "Shows per-set task accuracy (%) across arms U, S, X, and SX on identical scoring case_ids within each thinking mode, followed by pairwise comparisons vs control U (S vs U, X vs U, SX vs U), plus an All-cases n-weighted summary row at the bottom (pooled accuracy across included cases for raw accuracy; descriptive n-weighted average of set McNemar p-values — not a new pooled hypothesis test — for comparisons; X and SX summarize memory_kv and memory_vector, n = 310). Hypothesis test: H0: no difference in accuracy; H1: difference in accuracy — two-tailed exact paired McNemar test, decision level p = 0.05.";
-    const sub = `14 scoring sets plus an All-cases n-weighted summary row across U, S, X, and SX (same thinking mode, identical case_ids, and active pairing rule; prerequisites excluded). Raw accuracy followed by two-tailed exact paired McNemar comparison vs control U (H0: no difference in accuracy; H1: difference in accuracy; decision level p=0.05).`;
+    const pageTip = "Shows per-set task accuracy (%) across arms U, S, X, and SX on identical scoring case_ids within each thinking mode, followed by pairwise comparisons vs control U (S vs U, X vs U, SX vs U). Hypothesis test: H0: no difference in accuracy; H1: difference in accuracy — two-tailed exact paired McNemar test, decision level p = 0.05.";
+    const sub = `14 scoring sets across U, S, X, and SX (same thinking mode, identical case_ids, and active pairing rule; prerequisites excluded). Raw accuracy followed by two-tailed exact paired McNemar comparison vs control U (H0: no difference in accuracy; H1: difference in accuracy; decision level p=0.05).`;
 
     const rawSecKey = "accuracy:raw";
     const cmpSecKey = "accuracy:cmp";
@@ -2403,58 +2093,9 @@ table.mx tr.sum-row td.na{
       return html;
     }
 
-    function summaryCellsForAccMode(m) {
-      const rule = pairingFor(m);
-      const sa = IX.sumAcc.get([m, rule].join("|"));
-      let html = "";
-      if (isCollapsed(rawSecKey)) {
-        html += collapsedBodyCell("Raw accuracy", true);
-      } else {
-        const nAll = sa ? sa.n_all_sets : null;
-        const nTip = `thinking-${m} · All cases summary · n = ${fmtInt(nAll)} total scoring cases across all 14 sets for U & S (X & SX defined on 2 sets: memory_kv & memory_vector, n = 310) · pairing = ${rule}`;
-        html += `<td class="num sep" title="${esc(nTip)}"><span class="v">${nAll != null ? esc(fmtInt(nAll)) : "—"}</span><span class="sum-tag">14 sets</span></td>`;
-        ARMS_ALL.forEach((a) => {
-          const ad = sa ? sa.arms[a] : null;
-          const isXSub = a === "X" || a === "SX";
-          const tagTxt = isXSub ? `${ad ? ad.defined_sets : 2} sets · n=${ad ? fmtInt(ad.n) : "310"}` : `pooled · n=${ad ? fmtInt(ad.n) : "3,127"}`;
-          const tagCls = isXSub ? "sum-tag xsub" : "sum-tag";
-          const scopeNote = isXSub
-            ? `2/14 defined sets: memory_kv & memory_vector (n = ${ad ? fmtInt(ad.n) : "310"}; 12 NA sets excluded)`
-            : `all 14/14 scoring sets (n = ${ad ? fmtInt(ad.n) : "3,127"})`;
-          const tip = ad
-            ? `thinking-${m} · All cases summary · ${a}: ${fmtInt(ad.correct)}/${fmtInt(ad.n)} (${fmtPct(ad.pooled_acc_pct)}) · n-weighted average = pooled accuracy across ${scopeNote} · pairing = ${rule}`
-            : "";
-          html += `<td class="num" title="${esc(tip)}"><span class="v">${ad ? esc(fmtPct(ad.pooled_acc_pct)) : "—"}</span><span class="${tagCls}">${esc(tagTxt)}</span></td>`;
-        });
-      }
-      if (isCollapsed(cmpSecKey)) {
-        html += collapsedBodyCell("Comparison vs control", true);
-      } else {
-        EDITORS_ALL.forEach((e, i) => {
-          const sep = i === 0;
-          const pair = e + " vs U";
-          const cd = sa ? sa.comparisons[pair] : null;
-          const isXSub = e === "X" || e === "SX";
-          const tagTxt = isXSub ? `n-wt · n=${cd ? fmtInt(cd.n) : "310"}` : "n-wt avg";
-          const tagCls = isXSub ? "sum-tag xsub" : "sum-tag";
-          const scopeNote = isXSub
-            ? `2/14 defined sets: memory_kv & memory_vector (n = ${cd ? fmtInt(cd.n) : "310"}; 12 NA sets excluded)`
-            : `14/14 defined sets (n = ${cd ? fmtInt(cd.n) : "3,127"}; 0 NA sets excluded)`;
-          const tip = cd
-            ? `thinking-${m} · All cases summary · ${pair} · n-weighted average of set-level 2-tailed McNemar p-values across ${scopeNote} · pairing = ${rule} · descriptive n-weighted average, not a new pooled hypothesis test`
-            : "";
-          html += `<td class="num${sep ? " sep" : ""}" title="${esc(tip)}"><span class="v">${cd ? esc(fmtP(cd.p_two_sided_n_weighted_avg)) : "—"}</span><span class="${tagCls}">${esc(tagTxt)}</span></td>`;
-        });
-      }
-      return html;
-    }
-
-    const sumAccTip = "All cases summary (weighted by set n, excluding NA cells): Raw accuracy equals pooled accuracy across included cases (14 sets / n = 3,127 for U & S; memory_kv & memory_vector / n = 310 for X & SX). Comparison vs control cells show the descriptive n-weighted average of defined set-level McNemar p-values (not a new pooled hypothesis test).";
-    const setRows = CATS.map((scope) => {
+    const body = CATS.map((scope) => {
       return `<tr><td class="l">${esc(scope)}</td>${modes.map((m) => cellsForMode(scope, m)).join("")}</tr>`;
     }).join("");
-    const sumAccRow = `<tr class="sum-row" data-row="summary"><td class="l" title="${esc(sumAccTip)}"><span class="sum-lbl">All cases</span><span class="sum-sub">n-wt avg · X, SX: 2 sets (n=310)</span></td>${modes.map((m) => summaryCellsForAccMode(m)).join("")}</tr>`;
-    const body = setRows + sumAccRow;
 
     const thead = `
       <tr>
@@ -2464,7 +2105,7 @@ table.mx tr.sum-row td.na{
       <tr class="sub">${sectionHead()}</tr>
       <tr class="sub2">${subHeads()}</tr>`;
 
-    const footTxt = `Same-ground rule: every figure pairs identical scoring case_ids within the same thinking mode under the active pairing rule (Auto = all_ids on thinking-on, both_finished on thinking-off; 0 unfinished slots across all 3,127 cases/mode). Hypotheses: H0: no difference in accuracy; H1: difference in accuracy vs control U (two-tailed paired exact McNemar, decision level p=0.05; green: set-level p &lt; 0.05). All cases summary row weights by set n excluding NA cells (pooled accuracy on raw columns; descriptive n-weighted average — not a new pooled hypothesis test — on p-value columns; X &amp; SX use memory_kv &amp; memory_vector, n = 310).`;
+    const footTxt = `Same-ground rule: every figure pairs identical scoring case_ids within the same thinking mode under the active pairing rule (Auto = all_ids on thinking-on, both_finished on thinking-off; 0 unfinished slots across all 3,127 cases/mode). Hypotheses: H0: no difference in accuracy; H1: difference in accuracy vs control U (two-tailed paired exact McNemar, decision level p=0.05). Diagonal NA where X &lt; 100%. Green: p &lt; 0.05.`;
 
     return `${headHtml(title, sub, pageTip)}
       ${filtersHtml()}
@@ -2514,8 +2155,8 @@ table.mx tr.sum-row td.na{
             <li><b>Prerequisites excluded:</b> non-scoring prerequisite chain steps (<code>*_prereq_*</code>) are excluded from all 14 sets (3,127 scoring cases per mode; 0 unfinished scoring slots across all 4 arms in both modes).</li>
           </ul>
         </section>
-        <section><h2>Dashboards, summary row, collapsible sections, information tooltips &amp; NA masking</h2>
-          <p>Main table rows are the 14 scoring sets followed by an <b>All cases</b> summary row across two results views: <b>Token save</b> and <b>Accuracy</b>. Arms <b>U, S, X, SX</b> are all shown by default, pairwise hypothesis comparisons are vs control <b>U</b> (<code>S vs U</code>, <code>X vs U</code>, <code>SX vs U</code>), every major heading includes an information tooltip icon, and every main column-group section has a top-right minimize icon button that collapses it to a minimum-width column with a circle-plus button to expand it back. Because <b>X</b> is applied on 100% of cases only on <code>memory_kv</code> and <code>memory_vector</code>, X and SX cells remain masked diagonal NA on the other 12 sets. In the <b>All cases</b> summary row, NA cells are excluded: raw accuracy and raw token-use columns weight by each included set's <i>n</i> so the summary equals the pooled value across included cases (all 14 sets / <i>n</i> = 3,127 for U and S; <code>memory_kv</code> + <code>memory_vector</code> / <i>n</i> = 310 for X and SX, labeled visibly in each cell), while p-value and <code>@ p=0.05</code> columns display the descriptive <i>n</i>-weighted average of the defined set-level values in that column (labeled as an <i>n</i>-weighted average, not a new pooled hypothesis test; diagonal NA when 0 sets are defined, as on thinking-off Reasoning).</p>
+        <section><h2>Dashboards, collapsible sections, information tooltips &amp; NA masking</h2>
+          <p>Main table rows are the 14 scoring sets across two results views: <b>Token save</b> and <b>Accuracy</b>. Arms <b>U, S, X, SX</b> are all shown by default, pairwise hypothesis comparisons are vs control <b>U</b> (<code>S vs U</code>, <code>X vs U</code>, <code>SX vs U</code>), every major heading includes an information tooltip icon, and every main column-group section has a top-right minimize icon button that collapses it to a minimum-width column with a circle-plus button to expand it back. Because <b>X</b> is applied on 100% of cases only on <code>memory_kv</code> and <code>memory_vector</code>, X and SX cells remain masked diagonal NA on the other 12 sets.</p>
         </section>
         <section><h2>Token save dashboard</h2>
           <ul>

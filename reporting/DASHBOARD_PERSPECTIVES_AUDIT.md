@@ -1,12 +1,12 @@
 # Reporting Dashboard Perspectives Revision & Independent Audit (`DASHBOARD_PERSPECTIVES_AUDIT.md`)
 
 - **Audit Date:** `2026-12-13`
-- **Branch:** `agy/carbon-dashboard-summary-explanations-2026-12-13` (base commit `c0af35b74aa35b5f3fcabc489ccaec74318d4afa`)
+- **Branch:** `agy/neon-remove-summary-rows-2026-12-13` (perspectives layout originally established on `c0af35b74aa35b5f3fcabc489ccaec74318d4afa`; temporary `All cases` summary row from `0bfacec` subsequently removed — see [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](SUMMARY_ROW_REMOVAL_AUDIT.md))
 - **Settlement Status:** `official_settlement: false` everywhere (study reporting package; **not** official settlement and **not** READY)
-- **Prior Perspectives Baseline Dashboard:** `reporting/dashboard.html` at base commit `c0af35b` (`SHA-256: 6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991`, superseding split baseline `f36ec364` / `e68593ea…`)
-- **Revised Dashboard (with All-Cases `n`-Weighted Summary Row):** [`reporting/dashboard.html`](dashboard.html) (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html), `SHA-256: 7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179`)
+- **Prior Split Baseline Dashboard:** `reporting/dashboard.html` at commit `f36ec364` (`SHA-256: e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2`)
+- **Active Perspectives Dashboard (14 Scoring-Set Rows Only):** [`reporting/dashboard.html`](dashboard.html) (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html), `SHA-256: 6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991`)
 - **Independent Audit Script:** [`reporting/audit_dashboard_perspectives.py`](audit_dashboard_perspectives.py)
-- **Companion Explanation Hypotheses Review:** [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md)
+- **Companion Reviews & Audits:** [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md), [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](SUMMARY_ROW_REMOVAL_AUDIT.md)
 
 ---
 
@@ -41,12 +41,7 @@ Starting from `reporting/dashboard.html` (`e68593ea…`) and preserving the prev
 4. **`Accuracy` Dashboard — Explicit `H0` / `H1`, Tail, and `0.05` Decision Level:**
    - Kept `Raw accuracy` (`n`, `U`, `S`, `X`, `SX`) followed by `Comparison vs control` (`S vs U`, `X vs U`, `SX vs U`).
    - Placed **`H0: no difference in accuracy · H1: difference in accuracy · two-tailed, decision level p=0.05`** directly on the `Comparison vs control` heading as well as in its information tooltip.
-5. **All-Cases `n`-Weighted Summary Row (`All cases`, `tr.sum-row`) Added to Both `Token save` and `Accuracy`:**
-   - Added a `15`th table row (`All cases`, `data-row="summary"`) below the `14` catalog sets across `Thinking on`, `Thinking off`, and `Side by side` on both `Token save` and `Accuracy`, fully synchronized with all `9` section minimize / circle-plus (`⊕`) expand controls.
-   - **Exclusion of `NA` cells & visible `X` / `SX` defined-set scope:** `NA` cells are excluded from every summary calculation. For `U` and `S` (and `S vs U`), all `14` sets (`n = 3,127`) are included. For `X` and `SX` (and `X vs U`, `SX vs U`), only the `2` numeric sets (`memory_kv` and `memory_vector`, `n = 310`) are included (`12` X-masked `NA` sets excluded), and every `X` / `SX` summary cell displays a visible accent micro-label (`2 sets · n=310` or `n-wt · n=310`) alongside the row subtitle (`n-wt avg · X, SX: 2 sets (n=310)`) and hover tooltip.
-   - **Raw accuracy & raw token-use summary cells (`pooled` across included cases):** Weighting by each included set's `n` makes raw accuracy equal to pooled accuracy (`100 × Σcorrect / Σn`) across included cases (`pooled · n=3,127` on `U, S`; `2 sets · n=310` on `X, SX`) and makes raw token-use (`set sum`) equal to the pooled succeeded-run token sum across included cases (`ΣT_s = Σ(n_s · t̄_s)`, preserving exact integer output additivity `Cons. out == Reasoning + Out excl. reas.`, with the `n`-weighted per-case mean `ΣT_s / Σn_s` shown in every cell tooltip).
-   - **P-value columns & `@ p=0.05` lower-bound column (`n`-weighted average, not a new pooled hypothesis test):** Computed as $\sum_{s \in \mathcal{S}_{\text{def}}} n_s v_s / \sum_{s \in \mathcal{S}_{\text{def}}} n_s$ over exact unrounded set-level values $v_s$ across defined non-`NA` sets $\mathcal{S}_{\text{def}}$. Every such cell is visibly labeled `n-wt avg` (or `n-wt · n=310`), carries `"descriptive n-weighted average, not a new pooled hypothesis test"` in its tooltip, omits green `.sig` hypothesis-rejection highlighting, and renders diagonal `NA` when `0` sets are defined (`thinking-off` `Reasoning` output tests).
-   - Stored in `#packet.datasets.summary_accuracy` (`4` records) and `#packet.datasets.summary_tokens` (`2` records) while leaving all `19` prior datasets (`2,594` records) and all `766` PRNG seeds bit-for-bit unchanged (`21` total datasets, `2,600` records).
+   - Both `Token save` and `Accuracy` display only the `14` scoring-set rows (no `All cases` summary row; see [`SUMMARY_ROW_REMOVAL_AUDIT.md`](SUMMARY_ROW_REMOVAL_AUDIT.md)).
 
 ---
 
@@ -77,12 +72,12 @@ All canonical source CSVs were verified before and after building, scratch repro
 | Role | Path | SHA-256 | Status |
 |---|---|---|---|
 | **Split dashboard baseline** | `reporting/dashboard.html` *(at commit `f36ec364`)* | `e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2` | Superseded by perspectives layout |
-| **Perspectives baseline** | `reporting/dashboard.html` *(at base commit `c0af35b`)* | `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` | Superseded by summary-row revision |
+| **Temporary summary-row revision** | `reporting/dashboard.html` *(at commit `0bfacec`)* | `7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179` | Superseded (summary row removed) |
 | **Canonical per-case accuracy & tokens CSV** (`6,254` rows) | [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` | **UNCHANGED** |
 | **Step-0 pre-payload companion CSV** (`6,254` rows) | [`studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv) | `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6` | **UNCHANGED** |
 | **Canonical token component split CSV** (`6,254` rows) | [`studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv) | `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db` | **UNCHANGED** |
-| **Revised reporting dashboard (+ summary row)** | [`reporting/dashboard.html`](dashboard.html) | `7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179` | **UPDATED & AUDITED** |
-| **Revised builder copy (byte-identical)** | [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html) | `7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179` | **BYTE-IDENTICAL** |
+| **Active reporting dashboard (perspectives, 14 sets)** | [`reporting/dashboard.html`](dashboard.html) | `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` | **AUDITED** |
+| **Builder copy (byte-identical)** | [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html) | `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` | **BYTE-IDENTICAL** |
 
 ---
 
@@ -92,16 +87,14 @@ Audited independently via [`reporting/audit_dashboard_perspectives.py`](audit_da
 
 | Audited Surface | Unique Displayed Cells (`on` + `off`: Numeric / `NA`) | Rendered DOM Cells Swept Across All `12` Table States (Numeric / `NA`) | Source / Unrounded `#packet` Cross-Checks | Mismatches |
 |---|---:|---:|---:|---:|
-| **`Token save` — Set-row raw token cells** (`14` sets × `U, S, X, SX` × `4` components) | **`448`** (`256` numeric + `192` X-masked `NA`) | **`896`** (`512` numeric + `384` `NA`; `128` DOM output-additivity checks) | `280` `raw_tokens` sums + `25,016` raw-bill slot bindings | **`0`** |
-| **`Token save` — Set-row Input `5`-column one-tailed tests** (`0%, 10%, 15%, 20%, @ p=0.05`) | **`420`** (`144` p-values + `36` `@ p=0.05` bounds + `240` X-masked `NA`) | **`840`** (`288` p-values + `72` `@ p=0.05` bounds + `480` X-masked `NA`) | `420` existing `input` component records + `28` `s_vs_u_prompt_token_tests.csv` rows | **`0`** |
-| **`Token save` — Set-row Output `3`-column two-tailed sign-flip p-values** (`Reasoning, Out excl. reas., Cons. out`) | **`252`** (`90` numeric p-values + `18` zero-control `NA` + `144` X-masked `NA`) | **`504`** (`180` numeric p-values + `36` zero-control `NA` + `288` X-masked `NA`) | `252` `output_component_two_sided_vs_control` records + `80` fresh-seed `B=100,000` MC checks (`max |z| = 2.31`) | **`0`** |
-| **`Token save` — `All cases` `n`-weighted summary row** (`16` raw + `15` Input + `9` Output cols/mode) | **`80`** (`32` raw + `24` Input p + `6` Input `@ p=0.05` + `15` Output p + `3` Output `NA`) | **`160`** (`154` numeric + `6` zero-control `NA`; `16` DOM output-additivity checks + tag/tooltip checks) | `88` `summary_tokens` unrounded checks (`2` records) | **`0`** |
-| **`Accuracy` — Set-row raw accuracy** (`14` sets × `n, U, S, X, SX` across `all_ids` & `both_finished`) | **`140`** / rule (`92` numeric + `48` X-masked `NA`) | **`840`** (`168` `n` + `384` arm `%` + `288` X-masked `NA` across `9` states) | `224` `raw_accuracy` records | **`0`** |
-| **`Accuracy` — Set-row two-tailed exact McNemar p-values vs `U`** (`S vs U, X vs U, SX vs U`, `p = 0.05`) | **`84`** / rule (`36` numeric + `48` X-masked `NA`) | **`504`** (`216` numeric p-values + `288` X-masked `NA` across `9` states) | `168` `accuracy_vs_control` records + `accuracy_pairwise_tests.csv` | **`0`** |
-| **`Accuracy` — `All cases` `n`-weighted summary row** (`n, U, S, X, SX` + `S vs U, X vs U, SX vs U`) | **`16`** / rule (`2` `n` + `8` pooled `%` + `6` `n`-wt McNemar p) | **`96`** (`12` `n` + `48` arm `%` + `36` `n`-wt p across `9` states + tag/tooltip checks) | `44` `summary_accuracy` unrounded checks (`4` records) | **`0`** |
-| **Total Audited Across Views** | **`1,440` unique cells** (`711` numeric + `729` `NA`) | **`3,840` rendered DOM cells** (`2,070` numeric + `1,770` `NA`) | **`3,016` unrounded `#packet` checks** (`21` datasets, `2,600` records) | **`0`** |
+| **`Token save` — Raw token cells** (`14` sets × `U, S, X, SX` × `4` components; no `Total`) | **`448`** (`256` numeric + `192` X-masked `NA`) | **`896`** (`512` numeric + `384` `NA`; `128` DOM output-additivity checks) | `280` `raw_tokens` sums + `25,016` raw-bill slot bindings | **`0`** |
+| **`Token save` — Input `5`-column one-tailed tests** (`0%, 10%, 15%, 20%, @ p=0.05`) | **`420`** (`144` p-values + `36` `@ p=0.05` bounds + `240` X-masked `NA`) | **`840`** (`288` p-values + `72` `@ p=0.05` bounds + `480` X-masked `NA`) | `420` existing `input` component records + `28` `s_vs_u_prompt_token_tests.csv` rows | **`0`** |
+| **`Token save` — Output `3`-column two-tailed sign-flip p-values** (`Reasoning, Out excl. reas., Cons. out`) | **`252`** (`90` numeric p-values + `18` zero-control `NA` + `144` X-masked `NA`) | **`504`** (`180` numeric p-values + `36` zero-control `NA` + `288` X-masked `NA`) | `252` `output_component_two_sided_vs_control` records + `80` fresh-seed `B=100,000` MC checks (`max |z| = 2.31`) | **`0`** |
+| **`Accuracy` — Raw accuracy** (`14` sets × `n, U, S, X, SX` across `all_ids` & `both_finished`) | **`140`** / rule (`92` numeric + `48` X-masked `NA`) | **`840`** (`168` `n` + `384` arm `%` + `288` X-masked `NA` across `9` states) | `224` `raw_accuracy` records | **`0`** |
+| **`Accuracy` — Two-tailed exact McNemar p-values vs `U`** (`S vs U, X vs U, SX vs U`, `p = 0.05`) | **`84`** / rule (`36` numeric + `48` X-masked `NA`) | **`504`** (`216` numeric p-values + `288` X-masked `NA` across `9` states) | `168` `accuracy_vs_control` records + `accuracy_pairwise_tests.csv` | **`0`** |
+| **Total Audited Across Views (`14` Scoring-Set Rows Only)** | **`1,344` unique cells** (`618` numeric + `726` `NA`) | **`3,584` rendered DOM cells** (`1,820` numeric + `1,764` `NA`) | **`2,884` unrounded `#packet` checks** (`19` datasets, `2,594` records) | **`0`** |
 
-- **Total mismatches:** **`0`** (set-row raw token cells: `0`; set-row input five-column tests: `0`; set-row output two-sided p-values: `0`; set-row raw accuracy & accuracy p-values: `0`; **`All cases` summary-row values, tags & tooltips on `Token save` and `Accuracy`: `0`**; unrounded `#packet` floats: `0`; header overlaps: `0`; browser console/page errors: `0`).
+- **Total mismatches:** **`0`** (raw token cells: `0`; input five-column tests: `0`; output two-sided p-values: `0`; raw accuracy & accuracy p-values: `0`; unrounded `#packet` floats: `0`; header overlaps: `0`; browser console/page errors: `0`; summary-row DOM elements or summary-only text: `0`).
 
 ---
 
@@ -150,47 +143,10 @@ Each cell below records **`displayed p`** (`unrounded p_perm_two_sided`, `exceed
 
 ---
 
-## 6. Independent Audit of the `All cases` `n`-Weighted Summary Row
+## 6. Structural, Tooltip, Masking & Governance Confirmations
 
-Every cell of the `All cases` summary row (`tr.sum-row`) on both `Accuracy` and `Token save` was independently recomputed directly from `per_case_accuracy_tokens.csv` and `per_case_token_components.csv` (`0` mismatches against `#packet` and against all `256` rendered summary-row DOM cells across the `12` interactive states):
-
-### 6.1 `Accuracy` Dashboard — `All cases` Summary Row (`all_ids` and `both_finished` Identical; `0` Unfinished Slots)
-
-| Mode | Total `n` (`14` sets) | `U` (`14` sets, `n=3,127`) | `S` (`14` sets, `n=3,127`) | `X` (`2` sets: `memory_kv` + `memory_vector`, `n=310`) | `SX` (`2` sets: `memory_kv` + `memory_vector`, `n=310`) | `S vs U` (`n`-wt avg McNemar `p`, `14` sets) | `X vs U` (`n`-wt avg McNemar `p`, `2` sets, `n=310`) | `SX vs U` (`n`-wt avg McNemar `p`, `2` sets, `n=310`) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `on` | **`3,127`** | **`72.3%`** (`2,260/3,127`, `72.273745%`) | **`71.6%`** (`2,240/3,127`, `71.634154%`) | **`81.6%`** (`253/310`, `81.612903%`) | **`81.3%`** (`252/310`, `81.290323%`) | **`0.596`** (`0.596140`) | **`0.473`** (`0.472959`) | **`0.584`** (`0.584319`) |
-| `off` | **`3,127`** | **`70.6%`** (`2,207/3,127`, `70.578830%`) | **`70.2%`** (`2,195/3,127`, `70.195075%`) | **`51.3%`** (`159/310`, `51.290323%`) | **`52.6%`** (`163/310`, `52.580645%`) | **`0.557`** (`0.556694`) | **`0.540`** (`0.540345`) | **`0.334`** (`0.334337`) |
-
-### 6.2 `Token save` Dashboard — `All cases` Summary Row (Raw Token Use: Pooled Sum Across Included Cases)
-
-| Mode | Arm | Defined Sets (`n`) | `Input` (`tok/case`) | `Reasoning` (`tok/case`) | `Out (excl. reas.)` (`tok/case`) | `Cons. out` (`tok/case`) | Additivity `Reas + Sole == Cons` |
-|---|---|---:|---:|---:|---:|---:|---|
-| `on` | `U` | `14` (`3,127`) | **`85,891,596`** (`27,467.7`) | **`1,382,157`** (`442.0`) | **`1,414,462`** (`452.3`) | **`2,796,619`** (`894.3`) | **PASS** |
-| `on` | `S` | `14` (`3,127`) | **`70,642,705`** (`22,591.2`) | **`1,386,105`** (`443.3`) | **`1,413,634`** (`452.1`) | **`2,799,739`** (`895.3`) | **PASS** |
-| `on` | `X` | `2` (`310`, `kv+vec`) | **`3,173,377`** (`10,236.7`) | **`47,846`** (`154.3`) | **`81,925`** (`264.3`) | **`129,771`** (`418.6`) | **PASS** |
-| `on` | `SX` | `2` (`310`, `kv+vec`) | **`3,161,237`** (`10,197.5`) | **`53,522`** (`172.7`) | **`84,670`** (`273.1`) | **`138,192`** (`445.8`) | **PASS** |
-| `off` | `U` | `14` (`3,127`) | **`58,283,612`** (`18,638.8`) | **`0`** (`0.0`) | **`1,224,800`** (`391.7`) | **`1,224,800`** (`391.7`) | **PASS** |
-| `off` | `S` | `14` (`3,127`) | **`48,624,096`** (`15,549.8`) | **`0`** (`0.0`) | **`1,224,750`** (`391.7`) | **`1,224,750`** (`391.7`) | **PASS** |
-| `off` | `X` | `2` (`310`, `kv+vec`) | **`1,909,627`** (`6,160.1`) | **`0`** (`0.0`) | **`56,720`** (`183.0`) | **`56,720`** (`183.0`) | **PASS** |
-| `off` | `SX` | `2` (`310`, `kv+vec`) | **`1,406,566`** (`4,537.3`) | **`0`** (`0.0`) | **`51,502`** (`166.1`) | **`51,502`** (`166.1`) | **PASS** |
-
-### 6.3 `Token save` Dashboard — `All cases` Summary Row (Descriptive `n`-Weighted Averages of Set-Level Tests; Not Pooled Hypothesis Tests)
-
-| Mode | Comparison | Defined Sets (`n`) | Input `0%` | Input `10%` | Input `15%` | Input `20%` | Input `@ p=0.05` | Output `Reasoning` | Output `Out (excl. reas.)` | Output `Cons. out` |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `on` | `S vs U` | `14` (`3,127`) | **`0.020`** (`0.019881`) | **`0.664`** (`0.663664`) | **`0.726`** (`0.726392`) | **`0.835`** (`0.834584`) | **`+5.5%`** (`+5.5230%`) | **`0.649`** (`0.649069`) | **`0.436`** (`0.435620`) | **`0.748`** (`0.747913`) |
-| `on` | `X vs U` | `2` (`310`, `kv+vec`) | **`0.465`** (`0.464804`) | **`0.646`** (`0.645635`) | **`0.677`** (`0.677132`) | **`0.695`** (`0.694531`) | **`-15.6%`** (`-15.5545%`) | **`0.296`** (`0.295670`) | **`0.608`** (`0.607939`) | **`0.601`** (`0.601390`) |
-| `on` | `SX vs U` | `2` (`310`, `kv+vec`) | **`0.237`** (`0.236576`) | **`0.555`** (`0.554995`) | **`0.696`** (`0.696330`) | **`0.748`** (`0.747625`) | **`-14.3%`** (`-14.3158%`) | **`0.328`** (`0.328317`) | **`0.915`** (`0.915308`) | **`0.456`** (`0.455854`) |
-| `off` | `S vs U` | `14` (`3,127`) | **`0.0499`** (`0.049909`) | **`0.687`** (`0.686911`) | **`0.740`** (`0.740124`) | **`0.789`** (`0.788866`) | **`+3.8%`** (`+3.7530%`) | `NA` (`0` sets) | **`0.560`** (`0.559880`) | **`0.560`** (`0.559880`) |
-| `off` | `X vs U` | `2` (`310`, `kv+vec`) | **`0.990`** (`0.989701`) | **`1.000`** (`1.000000`) | **`1.000`** (`1.000000`) | **`1.000`** (`1.000000`) | **`-40.3%`** (`-40.2983%`) | `NA` (`0` sets) | **`0.039`** (`0.039346`) | **`0.039`** (`0.039346`) |
-| `off` | `SX vs U` | `2` (`310`, `kv+vec`) | **`0.454`** (`0.453505`) | **`0.502`** (`0.502200`) | **`0.541`** (`0.540596`) | **`0.735`** (`0.734577`) | **`-1.4%`** (`-1.3887%`) | `NA` (`0` sets) | **`0.136`** (`0.136336`) | **`0.136`** (`0.136336`) |
-
----
-
-## 7. Structural, Tooltip, Masking & Governance Confirmations
-
-1. **`Overview` and `Independence` removed from navigation and views:** Confirmed in headless Chrome. Left-rail navigation contains only `RESULTS` (`Token save`, `Accuracy`) and `REFERENCE` (`Data & methods`); zero `[data-view="overview"]`, `[data-view="indep"]`, or `Exploratory analysis` DOM nodes exist; `Data & methods` no longer describes `Overview` or `Independence` as views; underlying `independence_*` packet records (`28` records) remain intact in `#packet`.
-2. **Every major section heading has an information tooltip:** Confirmed across `65` rendered major headings (`3` page headings across views/states + `62` table column-group headings across `12` interactive states) and `12` live hover-popover checks (`#tip-pop` visible within viewport, matching `title`). Every hypothesis-test heading tooltip specifies `H0`, `H1`, the tail, and the `0.05` decision level. Minimize (`button.sec-min`) and circle-plus (`button.sec-exp`) expand controls pass across all `9` unique section IDs (`<= 34px` collapsed width, state preserved across filter changes, exact cell restoration on expand across all `15` rows).
-3. **`X` and `SX` `NA` masking, zero-control `NA` masking & visible summary scoping:** Confirmed. Outside `memory_kv` and `memory_vector`, all `X` and `SX` set-row cells (`12` of `14` sets) render as gray diagonal `.na` with zero numeric fill, and all `X` / `SX` summary-row cells exclude those `12` `NA` sets and display visible `2 sets · n=310` / `n-wt · n=310` labels. All `18` unmasked `thinking-off` `Reasoning` set-row output-test cells (`ΣU = 0`) and all `6` rendered `thinking-off` `Reasoning` summary-row output-test cells (`0` defined sets) render as diagonal `.na`. All summary-row p-value and `@ p=0.05` cells are visibly labeled `n-wt avg` / `n-wt · n=310` (not pooled hypothesis tests) with zero `.sig` styling.
-4. **Canonical CSV hashes & `official_settlement == false`:** Confirmed before and after all steps (`90cb5c30…`, `0ab8961c…`, `ba5d3fc2…`), with `official_settlement: false` across all `6,254` CSV rows, top-level `#packet`, and all `2,600` embedded dataset records (`21` datasets).
-5. **`main` unchanged & nothing pushed:** Confirmed. `main` remains untouched at commit `d6be1969a114c460a09f2d8a9d8f9cc6a868b046`; all edits are strictly on `agy/carbon-dashboard-summary-explanations-2026-12-13` in this worktree; `remote.origin.pushurl` remains `disabled://no-push-jacky-forbid`.
+1. **`Overview` and `Independence` removed from navigation and views, and no `All cases` summary row rendered:** Confirmed in headless Chrome. Left-rail navigation contains only `RESULTS` (`Token save`, `Accuracy`) and `REFERENCE` (`Data & methods`); zero `[data-view="overview"]`, `[data-view="indep"]`, `Exploratory analysis`, `tr.sum-row`, or `[data-row="summary"]` DOM nodes exist; both result dashboards render strictly the `14` scoring-set rows; `Data & methods` no longer describes `Overview`, `Independence`, or an `All cases` summary row; underlying `independence_*` packet records (`28` records) remain intact in `#packet`.
+2. **Every major section heading has an information tooltip:** Confirmed across `65` rendered major headings (`3` page headings across views/states + `62` table column-group headings across `12` interactive states) and `12` live hover-popover checks (`#tip-pop` visible within viewport, matching `title`). Every hypothesis-test heading tooltip specifies `H0`, `H1`, the tail, and the `0.05` decision level. Minimize (`button.sec-min`) and circle-plus (`button.sec-exp`) expand controls pass across all `9` unique section IDs (`<= 34px` collapsed width, state preserved across filter changes, exact cell restoration on expand across all `14` set rows).
+3. **`X` and `SX` `NA` masking & zero-control `NA` masking:** Confirmed. Outside `memory_kv` and `memory_vector`, all `X` and `SX` raw-token, input-test, output-test, raw-accuracy, and accuracy-comparison cells (`12` of `14` sets) render as gray diagonal `.na` with zero numeric fill. All `18` unmasked `thinking-off` `Reasoning` output-test cells (`ΣU = 0`) likewise render as diagonal `.na`.
+4. **Canonical CSV hashes & `official_settlement == false`:** Confirmed before and after all steps (`90cb5c30…`, `0ab8961c…`, `ba5d3fc2…`), with `official_settlement: false` across all `6,254` CSV rows, top-level `#packet`, and all `2,594` embedded dataset records (`19` datasets).
+5. **`main` unchanged & nothing pushed:** Confirmed. `main` remains untouched at commit `d6be1969a114c460a09f2d8a9d8f9cc6a868b046`; all edits are strictly on the task branch in this worktree; `remote.origin.pushurl` remains `disabled://no-push-jacky-forbid`.
