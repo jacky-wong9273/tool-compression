@@ -27,6 +27,9 @@ Enforces:
   - Every major section heading (page headings and main table column-group headings) includes a small
     information icon tooltip stating what the section shows and, for hypothesis tests, H0, H1, tail,
     and the 0.05 decision level, alongside the top-right minimize and circle-plus expand controls.
+  - Each set-label cell displays the set's scoring-case count (e.g., `live_parallel (n = 2)`), and
+    sets with n < 30 (`live_parallel`, `live_relevance`, `live_parallel_multiple`) render in a
+    readable grayed-out row style across both Token save and Accuracy dashboards.
 """
 from __future__ import annotations
 
@@ -1247,6 +1250,10 @@ HTML_TEMPLATE = """<!doctype html>
   --accent:#2d4a66; --accent-soft:#e6ecf1;
   --na:#e4e2dc; --na-line:#1d1c1a;
   --sig:#2f5d3a; --sig-bg:#e7f0e9;
+  --small-n-bg:#eeede9; --small-n-out-bg:#eaecf0; --small-n-bnd-bg:#eae8e2;
+  --small-n-ink:#69665f; --small-n-muted:#706c65;
+  --small-n-sig:#55695a; --small-n-sig-bg:#e4e7e4;
+  --small-n-na:#e4e2dc; --small-n-na-line:#8a867e;
   --sans:"IBM Plex Sans", system-ui, sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, monospace;
 }
@@ -1296,10 +1303,10 @@ table.mx thead th{background:var(--surface-2);font-weight:600;font-size:11px;col
 table.mx thead tr.sub th{font-weight:500;font-size:10.5px;color:var(--muted)}
 table.mx thead tr.sub2 th{font-weight:500;font-size:10.5px;color:var(--muted)}
 table.mx thead tr.sub3 th{font-weight:500;font-size:10.5px;color:var(--muted)}
-table.mx th.l,table.mx td.l{position:sticky;left:0;z-index:2;text-align:left;background:var(--surface);min-width:150px;max-width:200px}
+table.mx th.l,table.mx td.l{position:sticky;left:0;z-index:2;text-align:left;background:var(--surface);min-width:230px;max-width:280px;white-space:nowrap}
 table.mx thead th.l{z-index:4;background:var(--surface-2)}
 table.mx thead th.mode-th{text-align:left;padding:6px 12px}
-table.mx thead th.mode-th .mode-lbl{position:sticky;left:162px;display:inline-block}
+table.mx thead th.mode-th .mode-lbl{position:sticky;left:242px;display:inline-block}
 table.mx th.sep,table.mx td.sep{border-left:2px solid var(--line-strong)}
 table.mx thead tr.sub th.sec-th{position:relative;padding:6px 26px 6px 10px;font-weight:600;color:var(--ink-2)}
 table.mx thead tr.sub th.sec-th .sec-lbl{display:block}
@@ -1324,6 +1331,20 @@ table.mx td.na{
 }
 table.mx td.sig{background:var(--sig-bg)}
 table.mx td.sig .p{color:var(--sig);font-weight:600}
+.set-n{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;font-weight:400}
+table.mx tbody tr.small-n td,table.mx tbody tr.small-n td.l{background:var(--small-n-bg);color:var(--small-n-ink)}
+table.mx tbody tr.small-n td.l .set-n{color:var(--small-n-muted)}
+table.mx tbody tr.small-n td.out-cell{background:var(--small-n-out-bg);color:var(--small-n-ink)}
+table.mx tbody tr.small-n td.bnd{background:var(--small-n-bnd-bg);color:var(--small-n-ink)}
+table.mx tbody tr.small-n td.sig{background:var(--small-n-sig-bg)}
+table.mx tbody tr.small-n td.sig .p{color:var(--small-n-sig);font-weight:600}
+table.mx tbody tr.small-n td.col-collapsed{background:#eae9e5}
+table.mx tbody tr.small-n td.na{
+  background:
+    linear-gradient(to top right, transparent calc(50% - 0.8px), var(--small-n-na-line) 50%, transparent calc(50% + 0.8px)),
+    var(--small-n-na);
+  color:transparent;
+}
 .subn{display:inline-block;font-family:var(--sans);font-size:10px;color:var(--accent);background:var(--accent-soft);border-radius:3px;padding:0 4px;margin-right:5px;vertical-align:1px}
 .hyp{font-size:10px;font-weight:500;color:var(--muted);display:block;margin-top:2px}
 .tog{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line-2);border-radius:5px;background:var(--surface);font-size:12px;color:var(--ink-2)}
@@ -1394,6 +1415,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
 
   const ARMS_ALL = ["U", "S", "X", "SX"];
   const EDITORS_ALL = ["S", "X", "SX"];
+  const SMALL_N_THRESHOLD = 30;
 
   const RAW_TOK_COLS = [
     ["input", "Input", "Input tokens = prompt_tokens", false, false],
@@ -1612,6 +1634,28 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
   }
 
   const IX = indexBy();
+
+  function setScoringN(scope) {
+    const rawOn = IX.raw.get(["on", scope, "both_finished"].join("|"))
+      || IX.raw.get(["on", scope, "all_ids"].join("|"))
+      || IX.raw.get(["off", scope, "both_finished"].join("|"));
+    if (!rawOn) return null;
+    return rawOn.n_total != null ? rawOn.n_total : rawOn.n_U;
+  }
+
+  function renderSetRow(scope, cellsHtml) {
+    const nVal = setScoringN(scope);
+    const isSmallN = nVal != null && nVal < SMALL_N_THRESHOLD;
+    const rowCls = isSmallN ? ' class="small-n"' : "";
+    const rowData = ` data-set="${esc(scope)}"${nVal != null ? ` data-n="${esc(String(nVal))}"` : ""}${isSmallN ? ' data-small-n="true"' : ""}`;
+    const setLabelHtml = nVal != null
+      ? `${esc(scope)} <span class="set-n">(n = ${esc(String(nVal))})</span>`
+      : esc(scope);
+    const setTip = nVal != null
+      ? `${scope} · n = ${nVal} scoring cases${isSmallN ? " (n < 30, grayed out)" : ""}`
+      : scope;
+    return `<tr${rowCls}${rowData}><td class="l" title="${esc(setTip)}">${setLabelHtml}</td>${cellsHtml}</tr>`;
+  }
 
   function isCollapsed(secKey) {
     return state.collapsed.has(secKey);
@@ -1967,11 +2011,9 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       return html;
     }
 
-    const body = CATS.map((scope) => {
-      const rawOn = IX.raw.get(["on", scope, "both_finished"].join("|"));
-      const setTip = rawOn ? `${scope} · n = ${rawOn.n_U} scoring cases` : scope;
-      return `<tr><td class="l" title="${esc(setTip)}">${esc(scope)}</td>${modes.map((m) => cellsForMode(scope, m)).join("")}</tr>`;
-    }).join("");
+    const body = CATS.map((scope) =>
+      renderSetRow(scope, modes.map((m) => cellsForMode(scope, m)).join(""))
+    ).join("");
 
     const thead = `
       <tr>
@@ -1982,7 +2024,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       <tr class="sub2">${groupHead()}</tr>
       <tr class="sub3">${leafHead()}</tr>`;
 
-    const footTxt = `Same-ground rule: identical scoring case_ids within each thinking mode (pairing = both_finished; 0 unfinished slots across 3,127 cases/mode). Raw token use shows Input = prompt_tokens and grouped Output: Reasoning, Out (excl. reas.) = output − reasoning, Cons. out = provider output_tokens. Hypothesis sections (S vs U, X vs U, SX vs U) test Input on the left (one-tailed, H0: no token save, H1: token save: 0% sign-flip, 10%/15%/20% case bootstrap on exact input tokens, @ p=0.05 95% lower bound) and grouped Output on the right (two-tailed paired sign-flip p-value, H0: token use is the same, H1: token use is not the same). Decision level p = 0.05 (green: p &lt; 0.05). Diagonal NA where X &lt; 100% or control sum is 0.`;
+    const footTxt = `Same-ground rule: identical scoring case_ids within each thinking mode (pairing = both_finished; 0 unfinished slots across 3,127 cases/mode). Raw token use shows Input = prompt_tokens and grouped Output: Reasoning, Out (excl. reas.) = output − reasoning, Cons. out = provider output_tokens. Hypothesis sections (S vs U, X vs U, SX vs U) test Input on the left (one-tailed, H0: no token save, H1: token save: 0% sign-flip, 10%/15%/20% case bootstrap on exact input tokens, @ p=0.05 95% lower bound) and grouped Output on the right (two-tailed paired sign-flip p-value, H0: token use is the same, H1: token use is not the same). Decision level p = 0.05 (green: p &lt; 0.05). Diagonal NA where X &lt; 100% or control sum is 0. Grayed rows: small sets with n &lt; 30.`;
 
     return `${headHtml(title, sub, pageTip)}
       ${filtersHtml()}
@@ -2093,9 +2135,9 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       return html;
     }
 
-    const body = CATS.map((scope) => {
-      return `<tr><td class="l">${esc(scope)}</td>${modes.map((m) => cellsForMode(scope, m)).join("")}</tr>`;
-    }).join("");
+    const body = CATS.map((scope) =>
+      renderSetRow(scope, modes.map((m) => cellsForMode(scope, m)).join(""))
+    ).join("");
 
     const thead = `
       <tr>
@@ -2105,7 +2147,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
       <tr class="sub">${sectionHead()}</tr>
       <tr class="sub2">${subHeads()}</tr>`;
 
-    const footTxt = `Same-ground rule: every figure pairs identical scoring case_ids within the same thinking mode under the active pairing rule (Auto = all_ids on thinking-on, both_finished on thinking-off; 0 unfinished slots across all 3,127 cases/mode). Hypotheses: H0: no difference in accuracy; H1: difference in accuracy vs control U (two-tailed paired exact McNemar, decision level p=0.05). Diagonal NA where X &lt; 100%. Green: p &lt; 0.05.`;
+    const footTxt = `Same-ground rule: every figure pairs identical scoring case_ids within the same thinking mode under the active pairing rule (Auto = all_ids on thinking-on, both_finished on thinking-off; 0 unfinished slots across all 3,127 cases/mode). Hypotheses: H0: no difference in accuracy; H1: difference in accuracy vs control U (two-tailed paired exact McNemar, decision level p=0.05). Diagonal NA where X &lt; 100%. Green: p &lt; 0.05. Grayed rows: small sets with n &lt; 30.`;
 
     return `${headHtml(title, sub, pageTip)}
       ${filtersHtml()}
@@ -2156,7 +2198,7 @@ table.mx td.sig .p{color:var(--sig);font-weight:600}
           </ul>
         </section>
         <section><h2>Dashboards, collapsible sections, information tooltips &amp; NA masking</h2>
-          <p>Main table rows are the 14 scoring sets across two results views: <b>Token save</b> and <b>Accuracy</b>. Arms <b>U, S, X, SX</b> are all shown by default, pairwise hypothesis comparisons are vs control <b>U</b> (<code>S vs U</code>, <code>X vs U</code>, <code>SX vs U</code>), every major heading includes an information tooltip icon, and every main column-group section has a top-right minimize icon button that collapses it to a minimum-width column with a circle-plus button to expand it back. Because <b>X</b> is applied on 100% of cases only on <code>memory_kv</code> and <code>memory_vector</code>, X and SX cells remain masked diagonal NA on the other 12 sets.</p>
+          <p>Main table rows are the 14 scoring sets across two results views: <b>Token save</b> and <b>Accuracy</b>. Each set label shows its scoring-case count (for example, <code>live_parallel (n = 2)</code>), and sets with <code>n &lt; 30</code> (<code>live_parallel</code>, <code>live_relevance</code>, and <code>live_parallel_multiple</code>) are grayed out while keeping all numbers readable. Arms <b>U, S, X, SX</b> are all shown by default, pairwise hypothesis comparisons are vs control <b>U</b> (<code>S vs U</code>, <code>X vs U</code>, <code>SX vs U</code>), every major heading includes an information tooltip icon, and every main column-group section has a top-right minimize icon button that collapses it to a minimum-width column with a circle-plus button to expand it back. Because <b>X</b> is applied on 100% of cases only on <code>memory_kv</code> and <code>memory_vector</code>, X and SX cells remain masked diagonal NA on the other 12 sets.</p>
         </section>
         <section><h2>Token save dashboard</h2>
           <ul>

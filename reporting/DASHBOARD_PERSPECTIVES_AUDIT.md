@@ -1,12 +1,12 @@
 # Reporting Dashboard Perspectives Revision & Independent Audit (`DASHBOARD_PERSPECTIVES_AUDIT.md`)
 
 - **Audit Date:** `2026-12-13`
-- **Branch:** `agy/neon-remove-summary-rows-2026-12-13` (perspectives layout originally established on `c0af35b74aa35b5f3fcabc489ccaec74318d4afa`; temporary `All cases` summary row from `0bfacec` subsequently removed — see [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](SUMMARY_ROW_REMOVAL_AUDIT.md))
+- **Branch:** `agy/neon-set-n-labels-2026-12-13` (perspectives layout originally established on `c0af35b74aa35b5f3fcabc489ccaec74318d4afa`; temporary `All cases` summary row from `0bfacec` removed in `f38082d` — see [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](SUMMARY_ROW_REMOVAL_AUDIT.md); set `n` labels and `n < 30` row graying added on this branch — see [`reporting/SET_N_LABELS_AUDIT.md`](SET_N_LABELS_AUDIT.md))
 - **Settlement Status:** `official_settlement: false` everywhere (study reporting package; **not** official settlement and **not** READY)
 - **Prior Split Baseline Dashboard:** `reporting/dashboard.html` at commit `f36ec364` (`SHA-256: e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2`)
-- **Active Perspectives Dashboard (14 Scoring-Set Rows Only):** [`reporting/dashboard.html`](dashboard.html) (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html), `SHA-256: 6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991`)
+- **Active Perspectives Dashboard (14 Scoring-Set Rows Only, With `n` Labels & `n < 30` Graying):** [`reporting/dashboard.html`](dashboard.html) (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html), `SHA-256: ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7`)
 - **Independent Audit Script:** [`reporting/audit_dashboard_perspectives.py`](audit_dashboard_perspectives.py)
-- **Companion Reviews & Audits:** [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md), [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](SUMMARY_ROW_REMOVAL_AUDIT.md)
+- **Companion Reviews & Audits:** [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md), [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](SUMMARY_ROW_REMOVAL_AUDIT.md), [`reporting/SET_N_LABELS_AUDIT.md`](SET_N_LABELS_AUDIT.md)
 
 ---
 
@@ -76,8 +76,9 @@ All canonical source CSVs were verified before and after building, scratch repro
 | **Canonical per-case accuracy & tokens CSV** (`6,254` rows) | [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` | **UNCHANGED** |
 | **Step-0 pre-payload companion CSV** (`6,254` rows) | [`studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv) | `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6` | **UNCHANGED** |
 | **Canonical token component split CSV** (`6,254` rows) | [`studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv) | `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db` | **UNCHANGED** |
-| **Active reporting dashboard (perspectives, 14 sets)** | [`reporting/dashboard.html`](dashboard.html) | `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` | **AUDITED** |
-| **Builder copy (byte-identical)** | [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html) | `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` | **BYTE-IDENTICAL** |
+| **Prior perspectives / summary-removed baseline** | `reporting/dashboard.html` *(at commits `c0af35b` & `f38082d`)* | `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` | Superseded (set `n` labels & `n < 30` graying added) |
+| **Active reporting dashboard (perspectives, 14 sets, `n` labels & `n < 30` graying)** | [`reporting/dashboard.html`](dashboard.html) | `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7` | **AUDITED** |
+| **Builder copy (byte-identical)** | [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html) | `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7` | **BYTE-IDENTICAL** |
 
 ---
 

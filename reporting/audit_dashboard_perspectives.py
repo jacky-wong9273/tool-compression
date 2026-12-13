@@ -17,7 +17,10 @@ Audits reporting/dashboard.html (and its byte-identical builder copy) without im
   7. Information tooltip icon & popover on every major section heading (page headings and main table
      column-group headings), stating what the section shows and (for hypothesis tests) H0, H1, tail,
      and the 0.05 decision level, alongside working minimize / circle-plus expand controls.
-  8. X/SX diagonal NA masking outside memory_kv and memory_vector, official_settlement == false
+  8. Set-row scoring-case n labels (`set_name (n = N)`) and readable grayed-out styling on small sets
+     with n < 30 (`live_parallel`, `live_relevance`, `live_parallel_multiple`) across both Token save
+     and Accuracy dashboards, while sets with n >= 30 remain in normal style.
+  9. X/SX diagonal NA masking outside memory_kv and memory_vector, official_settlement == false
      everywhere, and git branch / main / pushurl governance invariants.
 """
 from __future__ import annotations
@@ -536,6 +539,31 @@ const fs = require("fs");
             title: td.getAttribute("title") || "",
           }))
         ),
+        rowMeta: rows.map((tr) => {
+          const tdL = tr.querySelector("td.l");
+          const tdNum = tr.querySelector("td.num:not(.out-cell):not(.bnd):not(.sig)");
+          const tdSig = tr.querySelector("td.sig");
+          const tdSigP = tdSig ? tdSig.querySelector(".p") : null;
+          const csL = tdL ? getComputedStyle(tdL) : null;
+          const csNum = tdNum ? getComputedStyle(tdNum) : null;
+          const csSig = tdSig ? getComputedStyle(tdSig) : null;
+          const csSigP = tdSigP ? getComputedStyle(tdSigP) : null;
+          return {
+            rowCls: tr.className,
+            dataSet: tr.getAttribute("data-set") || "",
+            dataN: tr.getAttribute("data-n"),
+            dataSmallN: tr.getAttribute("data-small-n"),
+            tdLBg: csL ? csL.backgroundColor : "",
+            tdLColor: csL ? csL.color : "",
+            tdLOpacity: csL ? csL.opacity : "",
+            tdLOverflow: tdL ? (tdL.scrollWidth > tdL.clientWidth + 0.5) : false,
+            tdLHeight: tdL ? tdL.getBoundingClientRect().height : 0,
+            tdNumBg: csNum ? csNum.backgroundColor : "",
+            tdNumColor: csNum ? csNum.color : "",
+            tdSigBg: csSig ? csSig.backgroundColor : null,
+            tdSigPColor: csSigP ? csSigP.color : null,
+          };
+        }),
       };
     }
 
@@ -787,7 +815,28 @@ def audit_rendered_dom(dom: dict, gt: dict) -> dict:
         assert len(tbl["rows"]) == len(CATS), f"Expected 14 set rows on Token save ({m_sel}), got {len(tbl['rows'])}"
         for r_idx, sc in enumerate(CATS):
             row = tbl["rows"][r_idx]
-            assert row[0]["text"] == sc
+            rm = tbl["rowMeta"][r_idx]
+            exp_n = gt["raw_acc"][("on", sc, "both_finished")]["n_U"]
+            exp_label = f"{sc} (n = {exp_n})"
+            exp_small = exp_n < 30
+            assert row[0]["text"] == exp_label, f"Token save ({m_sel}) set label mismatch: {row[0]['text']!r} != {exp_label!r}"
+            assert rm["dataSet"] == sc and rm["dataN"] == str(exp_n)
+            assert ("small-n" in rm["rowCls"].split()) == exp_small, f"Token save ({m_sel}) small-n class mismatch on {sc}: {rm}"
+            assert (rm["dataSmallN"] == "true") == exp_small, f"Token save ({m_sel}) data-small-n mismatch on {sc}: {rm}"
+            assert not rm["tdLOverflow"] and rm["tdLHeight"] <= 33.5, f"Token save ({m_sel}) td.l wrap/overflow on {sc}: {rm}"
+            assert rm["tdLOpacity"] == "1", f"Sticky td.l opacity != 1 on {sc}: {rm}"
+            if exp_small:
+                assert rm["tdLBg"] == "rgb(238, 237, 233)" and rm["tdLColor"] == "rgb(105, 102, 95)", f"Small-n td.l style mismatch on {sc}: {rm}"
+                assert rm["tdNumBg"] == "rgb(238, 237, 233)" and rm["tdNumColor"] == "rgb(105, 102, 95)", f"Small-n td.num style mismatch on {sc}: {rm}"
+                if rm["tdSigBg"] is not None:
+                    assert rm["tdSigBg"] == "rgb(228, 231, 228)" and rm["tdSigPColor"] == "rgb(85, 105, 90)", f"Small-n td.sig style mismatch on {sc}: {rm}"
+                counts["small_n_rows_verified"] += 1
+            else:
+                assert rm["tdLBg"] == "rgb(255, 255, 255)" and rm["tdLColor"] == "rgb(29, 28, 26)", f"Normal td.l style mismatch on {sc}: {rm}"
+                assert rm["tdNumBg"] == "rgb(255, 255, 255)" and rm["tdNumColor"] == "rgb(29, 28, 26)", f"Normal td.num style mismatch on {sc}: {rm}"
+                if rm["tdSigBg"] is not None:
+                    assert rm["tdSigBg"] == "rgb(231, 240, 233)" and rm["tdSigPColor"] == "rgb(47, 93, 58)", f"Normal td.sig style mismatch on {sc}: {rm}"
+                counts["normal_n_rows_verified"] += 1
             col = 1
             x_ok = sc in XFULL
             for m in modes:
@@ -919,7 +968,24 @@ def audit_rendered_dom(dom: dict, gt: dict) -> dict:
         assert len(tbl["rows"]) == len(CATS), f"Expected 14 set rows on Accuracy ({key}), got {len(tbl['rows'])}"
         for r_idx, sc in enumerate(CATS):
             row = tbl["rows"][r_idx]
-            assert row[0]["text"] == sc
+            rm = tbl["rowMeta"][r_idx]
+            exp_n = gt["raw_acc"][("on", sc, "both_finished")]["n_U"]
+            exp_label = f"{sc} (n = {exp_n})"
+            exp_small = exp_n < 30
+            assert row[0]["text"] == exp_label, f"Accuracy ({key}) set label mismatch: {row[0]['text']!r} != {exp_label!r}"
+            assert rm["dataSet"] == sc and rm["dataN"] == str(exp_n)
+            assert ("small-n" in rm["rowCls"].split()) == exp_small, f"Accuracy ({key}) small-n class mismatch on {sc}: {rm}"
+            assert (rm["dataSmallN"] == "true") == exp_small, f"Accuracy ({key}) data-small-n mismatch on {sc}: {rm}"
+            assert not rm["tdLOverflow"] and rm["tdLHeight"] <= 33.5, f"Accuracy ({key}) td.l wrap/overflow on {sc}: {rm}"
+            assert rm["tdLOpacity"] == "1", f"Sticky td.l opacity != 1 on {sc}: {rm}"
+            if exp_small:
+                assert rm["tdLBg"] == "rgb(238, 237, 233)" and rm["tdLColor"] == "rgb(105, 102, 95)", f"Small-n td.l style mismatch on {sc}: {rm}"
+                assert rm["tdNumBg"] == "rgb(238, 237, 233)" and rm["tdNumColor"] == "rgb(105, 102, 95)", f"Small-n td.num style mismatch on {sc}: {rm}"
+                counts["small_n_rows_verified"] += 1
+            else:
+                assert rm["tdLBg"] == "rgb(255, 255, 255)" and rm["tdLColor"] == "rgb(29, 28, 26)", f"Normal td.l style mismatch on {sc}: {rm}"
+                assert rm["tdNumBg"] == "rgb(255, 255, 255)" and rm["tdNumColor"] == "rgb(29, 28, 26)", f"Normal td.num style mismatch on {sc}: {rm}"
+                counts["normal_n_rows_verified"] += 1
             col = 1
             x_ok = sc in XFULL
             for m in modes:

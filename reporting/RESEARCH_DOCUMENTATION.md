@@ -1,7 +1,7 @@
 # Research Documentation — Controlled Tool-Description Compression Study (14-Set BFCL v4 Thinking-On & Thinking-Off)
 
 - **Settlement Status:** `official_settlement: false` (cleaned reporting package; **not** official settlement under Evaluation Protocol v1.1 and **not** a READY claim)
-- **Reporting Dashboard:** [`reporting/dashboard.html`](dashboard.html) (`SHA-256: 6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991`)
+- **Reporting Dashboard:** [`reporting/dashboard.html`](dashboard.html) (`SHA-256: ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7`)
 - **Canonical Per-Case Data:**
   - [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) (`SHA-256: 90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f`)
   - [`studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv) (`SHA-256: 0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6`)
@@ -91,7 +91,7 @@ The benchmark catalog contains **14 scoring sets** totaling **3,127 scoring case
        - **Zero-control-sum `NA` rule:** On `thinking-off` `Reasoning`, $\sum \text{reasoning}_U = 0$ on every set; all `thinking-off` `Reasoning` test cells are marked `NA` with zero invented p-values.
      - See [`INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md) for the review of set-level input-save patterns (`memory_rec_sum`, `live_parallel`, and `memory_vector`).
 3. **Retained Non-Displayed Packet Records (`Total tokens`, `Pre-payload`, `Independence`, and `S vs X`):**
-   - Both result dashboards display only the `14` scoring-set rows (no `All cases` summary row). `Overview`, `Exploratory analysis → Independence`, `S vs X`, and separate `Total tokens` test blocks are not shown in dashboard navigation or views; their underlying records remain preserved in `#packet` and the derived statistical tables in `raw-data/`.
+   - Both result dashboards display only the `14` scoring-set rows (no `All cases` summary row), with each set's scoring-case count shown beside the set name (e.g., `live_parallel (n = 2)`) and sets with `n < 30` (`live_parallel`, `live_parallel_multiple`, `live_relevance`) styled in a readable grayed-out row appearance. `Overview`, `Exploratory analysis → Independence`, `S vs X`, and separate `Total tokens` test blocks are not shown in dashboard navigation or views; their underlying records remain preserved in `#packet` and the derived statistical tables in `raw-data/`.
 
 ---
 

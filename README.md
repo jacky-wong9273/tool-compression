@@ -13,7 +13,7 @@ All reporting results count **succeeded-run tokens only** (exact integer provide
 ### Dashboard
 
 - **Reporting dashboard (`Token save` & `Accuracy` perspectives, self-contained HTML):** [`reporting/dashboard.html`](reporting/dashboard.html)
-  - SHA-256: `6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991` (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))
+  - SHA-256: `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7` (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))
   - Open directly in any browser (no local web server or network access needed).
 
 ### Documentation (Three Kinds)
@@ -23,6 +23,7 @@ All reporting results count **succeeded-run tokens only** (exact integer provide
 3. **How-to documentation** (100% offline commands and file paths to verify and reproduce the cleaned CSVs, statistical tables, and reporting dashboard with zero paid calls): [`reporting/HOW_TO_REPRODUCE.md`](reporting/HOW_TO_REPRODUCE.md)
 
 Supporting audit & cleanup records:
+- Set `n` labels & small-`n` graying audit (confirms `set_name (n = N)` labels on all `14` scoring sets, readable graying on sets with `n < 30`, continued absence of the `All cases` summary row, and `0` drift across all `3,584` scored cells vs. `f38082d`): [`reporting/SET_N_LABELS_AUDIT.md`](reporting/SET_N_LABELS_AUDIT.md)
 - Summary-row removal audit (confirms removal of the `All cases` summary row from both `Token save` and `Accuracy` and `0` drift across all `14` scoring-set rows vs. `0bfacec`): [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](reporting/SUMMARY_ROW_REMOVAL_AUDIT.md)
 - Input token-save explanation hypotheses review (`memory_rec_sum`, `live_parallel`, and `memory_vector`): [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md)
 - Independent dashboard perspectives & two-sided output test audit (`0` mismatches across `3,584` rendered cells, `12` DOM states, `2,884` packet checks, `65` heading tooltips, and `9` collapsible sections): [`reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`](reporting/DASHBOARD_PERSPECTIVES_AUDIT.md)

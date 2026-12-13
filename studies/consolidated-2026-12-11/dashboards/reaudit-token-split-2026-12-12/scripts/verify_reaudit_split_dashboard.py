@@ -62,7 +62,7 @@ REPORTING_HTML = STUDY_DIR.parent.parent / "reporting" / "dashboard.html"
 EXPECTED_RAW_SHA = "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f"
 EXPECTED_STEP0_SHA = "0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6"
 EXPECTED_COMP_SHA = "ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db"
-EXPECTED_SPLIT_DASH_SHA = "6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991"
+EXPECTED_SPLIT_DASH_SHA = "ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7"
 EXPECTED_RECR_SHA = "36a29b82bd0a9e47198e6e23321fad32d9d196bb8dfe5a4c279d82678ca85afd"
 EXPECTED_PREV_AUD_SHA = "2690833d1b998ca6aca96224ebbfca510fa90b059be6658f9aa52e7f0161af99"
 EXPECTED_STYLE_SHA = "aa1582a8b8355460e9821c6341c9bf27e407ed01ba561c30293a59ce91178d29"
@@ -660,6 +660,17 @@ const fs = require("fs");
             title: td.getAttribute("title") || "",
           }))
         ),
+        rowMeta: rows.map((tr) => {
+          const tdL = tr.querySelector("td.l");
+          const csL = tdL ? getComputedStyle(tdL) : null;
+          return {
+            rowCls: tr.className,
+            dataN: tr.getAttribute("data-n"),
+            dataSmallN: tr.getAttribute("data-small-n"),
+            tdLBg: csL ? csL.backgroundColor : "",
+            tdLColor: csL ? csL.color : "",
+          };
+        }),
       };
     }
 
@@ -748,7 +759,12 @@ def verify_dom(dump: dict, gt: dict) -> dict:
         modes = ["on", "off"] if m_sel == "side" else [m_sel]
         for r_idx, sc in enumerate(CATS):
             row = tbl["rows"][r_idx]
-            assert row[0]["text"] == sc
+            rm = tbl["rowMeta"][r_idx]
+            exp_n = gt["raw"][("on", sc, "both_finished")]["n_total"]
+            exp_small = exp_n < 30
+            assert row[0]["text"] == f"{sc} (n = {exp_n})", f"Token save label mismatch: {row[0]['text']!r}"
+            assert ("small-n" in rm["rowCls"].split()) == exp_small and (rm["dataSmallN"] == "true") == exp_small
+            assert rm["tdLBg"] == ("rgb(238, 237, 233)" if exp_small else "rgb(255, 255, 255)")
             col = 1
             x_ok = sc in XFULL
             for m in modes:
@@ -822,7 +838,12 @@ def verify_dom(dump: dict, gt: dict) -> dict:
         modes = ["on", "off"] if m_sel == "side" else [m_sel]
         for r_idx, sc in enumerate(CATS):
             row = tbl["rows"][r_idx]
-            assert row[0]["text"] == sc
+            rm = tbl["rowMeta"][r_idx]
+            exp_n = gt["raw"][("on", sc, "both_finished")]["n_total"]
+            exp_small = exp_n < 30
+            assert row[0]["text"] == f"{sc} (n = {exp_n})", f"Accuracy label mismatch: {row[0]['text']!r}"
+            assert ("small-n" in rm["rowCls"].split()) == exp_small and (rm["dataSmallN"] == "true") == exp_small
+            assert rm["tdLBg"] == ("rgb(238, 237, 233)" if exp_small else "rgb(255, 255, 255)")
             col = 1
             x_ok = sc in XFULL
             for m in modes:
