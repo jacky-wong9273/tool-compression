@@ -66,13 +66,19 @@
 \date{\small 14 December 2026}
 
 \begin{document}
+\twocolumn[{%
+\fussy
+\emergencystretch=1.8em
+\setlength{\parindent}{1.45em}%
 \maketitle
-
+\vspace{-0.5em}%
 \phantomsection
-\pdfbookmark[1]{Abstract}{sec:abstract}
+\pdfbookmark[1]{Abstract}{sec:abstract}%
 \begin{abstract}
 Native function-calling agents transmit structured tool schemas and prose descriptions on every model request, creating substantial input-token overhead across multi-tool, multi-turn, and stateful workflows while requiring reliable call accuracy. This study evaluates deterministic, query-agnostic, CPU-only edits restricted to allowlisted tool-description strings against unmodified control schemas (\texttt{U}): single-target compression with request-order boilerplate deduplication (\texttt{S}), lexical-neighbour disambiguating contrast cues (\texttt{X}), and their sequential composition (\texttt{SX}). Experiments span 14 multi-tool scoring sets ($3{,}127$ scoring cases per mode; $25{,}016$ finished arm-case slots) from the Berkeley Function Calling Leaderboard (BFCL~v4) on \texttt{DeepSeek-V4.1-Flash-1017} (\texttt{deepseek-flash}) under \texttt{thinking-on} and \texttt{thinking-off}, counting exact succeeded-run provider tokens under strict same-ground pairing. Editor \texttt{S} (\texttt{S vs U}) achieves statistically significant one-tailed \texttt{0\%} input-token savings ($p < 0.05$) on $9/11$ sets with $n \ge 30$ in \texttt{thinking-on} and $10/11$ in \texttt{thinking-off} ($11/14$ and $12/14$ across all sets, including $+9.7\%$ to $+23.7\%$ or $+10.1\text{k}$ to $+22.0\text{k}$ input tokens/case on multi-turn suites), while passing the $10\%$ reduction threshold on $3/14$ (\texttt{on}) and $4/14$ (\texttt{off}) sets. Two-tailed output-token tests for \texttt{S vs U} detect no significant difference on $14/14$ sets ($42/42$ component tests) in \texttt{thinking-on} and $13/14$ sets in \texttt{thinking-off} (rejecting equality only on \texttt{multiple}, $-123$ tokens, $p = 0.047$). Two-tailed McNemar accuracy tests detect no significant difference on $14/14$ sets in \texttt{thinking-on} and $13/14$ in \texttt{thinking-off}, with one significant $-10.3$~pp drop on \texttt{memory\_kv} in \texttt{thinking-off} ($p = 0.029$) and wide multi-turn/memory uncertainty intervals that preclude strict equivalence claims. On the two sets with $100\%$ cue applicability (\texttt{memory\_kv} and \texttt{memory\_vector}, $n = 155$ each), \texttt{X vs U} shows non-significant directional accuracy increases of $+1.9$ to $+7.7$~pp in three of four cells and $0.0$~pp in the fourth ($p \ge 0.081$). Two-sided four-arm multiplicative independence tests ($H_0: M_{SX}\cdot M_U = M_S\cdot M_X$, gate $p = 0.05$) do not reject $H_0$ across the four accuracy cells or 14 displayed token-component cells, though three agentic-memory cells sit near the boundary ($p \in [0.051, 0.053]$), leaving independence an unrejected working hypothesis rather than an established property.
 \end{abstract}
+\par\vspace{1.8em}%
+}]
 
 \section{Introduction and Motivations}
 
