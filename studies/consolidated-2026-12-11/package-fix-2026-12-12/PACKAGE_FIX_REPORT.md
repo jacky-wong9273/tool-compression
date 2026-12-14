@@ -5,7 +5,7 @@
 - **Settlement Status:** `official_settlement = false` everywhere (unofficial consolidation; **not** official and **not** READY)
 - **Live / Provider Calls:** **0** (all reruns and checks executed strictly offline from existing read-only bills and BFCL result/score ledgers)
 - **Git / Push Governance:** Local commit only on `agy/carbon-fix-eval-package-2026-12-12`. **Not pushed, not merged, no PR opened, `pr_open.sh` not run.** `remote.origin.pushurl` remains `disabled://no-push-jacky-forbid`.
-- **2026-12-13 Reporting-Cleanup Note:** Superseded pre-token-split `dashboards/recreated/dashboard.html` (`36a29b82…`) referenced below was removed from the cleaned reporting branch (preserved on `agy/carbon-dashboard-audit-recovered-2026-12-12`); `verify_succeeded_token_binding.py` now verifies the current perspectives reporting dashboard `reporting/dashboard.html` (`ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7`).
+- **2026-12-13 Reporting-Cleanup Note:** Superseded pre-token-split `dashboards/recreated/dashboard.html` (`36a29b82…`) referenced below was removed from the cleaned reporting branch (preserved on `agy/carbon-dashboard-audit-recovered-2026-12-12`); `verify_succeeded_token_binding.py` now verifies the current perspectives reporting dashboard `reporting/dashboard.html` (`485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38`).
 
 ---
 

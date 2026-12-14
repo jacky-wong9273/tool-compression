@@ -62,7 +62,7 @@ REPORTING_HTML = STUDY_DIR.parent.parent / "reporting" / "dashboard.html"
 EXPECTED_RAW_SHA = "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f"
 EXPECTED_STEP0_SHA = "0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6"
 EXPECTED_COMP_SHA = "ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db"
-EXPECTED_SPLIT_DASH_SHA = "ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7"
+EXPECTED_SPLIT_DASH_SHA = "485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38"
 EXPECTED_RECR_SHA = "36a29b82bd0a9e47198e6e23321fad32d9d196bb8dfe5a4c279d82678ca85afd"
 EXPECTED_PREV_AUD_SHA = "2690833d1b998ca6aca96224ebbfca510fa90b059be6658f9aa52e7f0161af99"
 EXPECTED_STYLE_SHA = "aa1582a8b8355460e9821c6341c9bf27e407ed01ba561c30293a59ce91178d29"
@@ -690,6 +690,8 @@ const fs = require("fs");
 
     const tokens = {};
     const accuracy = {};
+    const indepTokens = {};
+    const indepAccuracy = {};
 
     clickSel('.rail [data-view="tokens"]');
     for (const m of ["on", "off", "side"]) {
@@ -706,7 +708,23 @@ const fs = require("fs");
       }
     }
 
-    return { initialDefaults, navGroups, navLabels, methodsText, methodsPageTip, tokens, accuracy };
+    clickSel('.rail [data-view="indep"]');
+    clickSel('[data-act="indepMetric"][data-value="tokens"]');
+    for (const m of ["on", "off", "side"]) {
+      clickSel(`[data-act="mode"][data-value="${m}"]`);
+      indepTokens[m] = dumpTable();
+    }
+
+    clickSel('[data-act="indepMetric"][data-value="accuracy"]');
+    for (const m of ["on", "off", "side"]) {
+      for (const p of ["auto", "all_ids", "both_finished"]) {
+        clickSel(`[data-act="mode"][data-value="${m}"]`);
+        clickSel(`[data-act="pair"][data-value="${p}"]`);
+        indepAccuracy[`${m}|${p}`] = dumpTable();
+      }
+    }
+
+    return { initialDefaults, navGroups, navLabels, methodsText, methodsPageTip, tokens, accuracy, indepTokens, indepAccuracy };
   });
 
   payload.errors = errors;
@@ -730,13 +748,14 @@ def verify_dom(dump: dict, gt: dict) -> dict:
     assert dump["initialDefaults"] == {"activeView": "tokens"}, f"Unexpected initial defaults: {dump['initialDefaults']}"
 
     nav_views = [n["view"] for n in dump["navLabels"]]
-    assert nav_views == ["tokens", "accuracy", "methods"], f"Unexpected nav_views: {nav_views}"
+    assert nav_views == ["tokens", "accuracy", "indep", "methods"], f"Unexpected nav_views: {nav_views}"
     assert dump["navGroups"] == ["RESULTS", "REFERENCE"], f"Unexpected navGroups: {dump['navGroups']}"
     assert len(dump["methodsPageTip"]) > 20
 
     visible_blob = dump["methodsText"]
-    for forbidden in ["NOT OEP", "NOT READY", "OFFICIAL RESULTS", "Personal study", "not a product", "15% reduction", "Exploratory analysis", "Independence", "All cases", "summary row", "n-wt avg", "2 sets · n=310"]:
+    for forbidden in ["NOT OEP", "NOT READY", "OFFICIAL RESULTS", "Personal study", "not a product", "15% reduction", "Exploratory analysis", "All cases", "summary row", "n-wt avg", "2 sets · n=310"]:
         assert forbidden.lower() not in visible_blob.lower(), f"Forbidden text reintroduced: {forbidden}"
+    assert "Independence dashboard (SX = S × X)" in visible_blob
 
     assert "+22.0k input tok/case (+13.6%, p = 0.0003)" in dump["methodsText"]
     assert "+10.1k input tok/case (+9.7%, p <0.0001)" in dump["methodsText"]
@@ -878,8 +897,121 @@ def verify_dom(dump: dict, gt: dict) -> dict:
         assert not tbl["hasSummaryRow"], f"Summary row still rendered on Accuracy ({key})"
         assert len(tbl["rows"]) == len(CATS), f"Expected 14 set rows on Accuracy ({key}), got {len(tbl['rows'])}"
 
+    for m_sel, tbl in dump["indepTokens"].items():
+        if tbl["headerOverlap"]:
+            overlaps += 1
+        assert len(tbl["pageInfoTip"]) > 20
+        assert all(h["hasInfo"] and len(h["tip"]) > 20 for h in tbl["subThs"])
+        modes = ["on", "off"] if m_sel == "side" else [m_sel]
+        for r_idx, sc in enumerate(CATS):
+            row = tbl["rows"][r_idx]
+            rm = tbl["rowMeta"][r_idx]
+            exp_n = gt["raw"][("on", sc, "both_finished")]["n_total"]
+            exp_small = exp_n < 30
+            assert row[0]["text"] == f"{sc} (n = {exp_n})"
+            assert ("small-n" in rm["rowCls"].split()) == exp_small and (rm["dataSmallN"] == "true") == exp_small
+            assert rm["tdLBg"] == ("rgb(238, 237, 233)" if exp_small else "rgb(255, 255, 255)")
+            col = 1
+            x_ok = sc in XFULL
+            for m in modes:
+                rtg = gt["raw_tok"][(m, sc, "both_finished")]
+                for arm in ARMS:
+                    if arm in ("X", "SX") and not x_ok:
+                        for _ in range(4):
+                            if "na" not in row[col]["cls"]:
+                                mismatches.append(("ind_raw_tok_na", m_sel, sc, arm, row[col]))
+                            na_cells += 1
+                            col += 1
+                    else:
+                        parsed = {}
+                        for k in disp_raw_keys:
+                            exp_txt = fmt_int(rtg[f"{k}_{arm}"])
+                            if row[col]["text"] != exp_txt:
+                                mismatches.append(("ind_raw_tok_val", m_sel, sc, arm, k, row[col]["text"], exp_txt))
+                            parsed[k] = int(row[col]["text"].replace(",", ""))
+                            num_cells += 1
+                            col += 1
+                        if parsed["consolidated_output"] != parsed["sole_output"] + parsed["reasoning"]:
+                            mismatches.append(("ind_dom_cons_ne_sole_plus_reas", arm, parsed))
+                        raw_additivity_checks += 1
+                if not x_ok:
+                    for _ in range(4):
+                        if "na" not in row[col]["cls"]:
+                            mismatches.append(("ind_tok_x_na", m_sel, sc, row[col]))
+                        na_cells += 1
+                        col += 1
+                else:
+                    for k in disp_raw_keys:
+                        ig = gt["indCompT"][(m, sc, k)]
+                        if not ig["defined"]:
+                            if "na" not in row[col]["cls"]:
+                                mismatches.append(("ind_tok_zero_na", m_sel, sc, k, row[col]))
+                            na_cells += 1
+                        else:
+                            val = fmt_p(ig["p"])
+                            sig = ig["p"] < 0.05
+                            if row[col]["text"] != val or (("sig" in row[col]["cls"]) != sig):
+                                mismatches.append(("ind_tok_val", m_sel, sc, k, row[col], val))
+                            num_cells += 1
+                        col += 1
+            assert col == len(row)
+        assert not tbl["hasSummaryRow"] and len(tbl["rows"]) == len(CATS)
+
+    for key, tbl in dump["indepAccuracy"].items():
+        if tbl["headerOverlap"]:
+            overlaps += 1
+        assert len(tbl["pageInfoTip"]) > 20
+        assert all(h["hasInfo"] and len(h["tip"]) > 20 for h in tbl["subThs"])
+        m_sel, p_sel = key.split("|")
+        modes = ["on", "off"] if m_sel == "side" else [m_sel]
+        for r_idx, sc in enumerate(CATS):
+            row = tbl["rows"][r_idx]
+            rm = tbl["rowMeta"][r_idx]
+            exp_n = gt["raw"][("on", sc, "both_finished")]["n_total"]
+            exp_small = exp_n < 30
+            assert row[0]["text"] == f"{sc} (n = {exp_n})"
+            assert ("small-n" in rm["rowCls"].split()) == exp_small and (rm["dataSmallN"] == "true") == exp_small
+            assert rm["tdLBg"] == ("rgb(238, 237, 233)" if exp_small else "rgb(255, 255, 255)")
+            col = 1
+            x_ok = sc in XFULL
+            for m in modes:
+                rule = ("all_ids" if m == "on" else "both_finished") if p_sel == "auto" else p_sel
+                rg = gt["raw"][(m, sc, rule)]
+                if row[col]["text"] != str(rg["n_U"]):
+                    mismatches.append(("ind_acc_n", key, sc, row[col]["text"], str(rg["n_U"])))
+                num_cells += 1
+                col += 1
+                for arm in ARMS:
+                    if arm in ("X", "SX") and not x_ok:
+                        if "na" not in row[col]["cls"]:
+                            mismatches.append(("ind_acc_raw_na", key, sc, arm))
+                        na_cells += 1
+                    else:
+                        if row[col]["text"] != fmt_pct(rg[f"acc_{arm}"]):
+                            mismatches.append(("ind_acc_raw", key, sc, arm, row[col]["text"]))
+                        num_cells += 1
+                    col += 1
+                if not x_ok:
+                    for _ in range(2):
+                        if "na" not in row[col]["cls"]:
+                            mismatches.append(("ind_acc_test_na", key, sc))
+                        na_cells += 1
+                        col += 1
+                else:
+                    ia = gt["indA"][(m, sc, rule)]
+                    if row[col]["text"] != fmt_pct(ia["pred"]):
+                        mismatches.append(("ind_acc_pred", key, sc, row[col]["text"], fmt_pct(ia["pred"])))
+                    num_cells += 1
+                    col += 1
+                    if row[col]["text"] != fmt_p(ia["p"]) or (("sig" in row[col]["cls"]) != (ia["p"] < 0.05)):
+                        mismatches.append(("ind_acc_p", key, sc, row[col], fmt_p(ia["p"])))
+                    num_cells += 1
+                    col += 1
+            assert col == len(row)
+        assert not tbl["hasSummaryRow"] and len(tbl["rows"]) == len(CATS)
+
     return {
-        "states": len(dump["tokens"]) + len(dump["accuracy"]),
+        "states": len(dump["tokens"]) + len(dump["accuracy"]) + len(dump["indepTokens"]) + len(dump["indepAccuracy"]),
         "numeric_cells": num_cells,
         "na_cells": na_cells,
         "total_data_cells": num_cells + na_cells,

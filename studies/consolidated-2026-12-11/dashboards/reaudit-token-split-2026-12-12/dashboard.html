@@ -154,6 +154,7 @@ table.mx tbody tr.small-n td.na{
       <div class="grp">Results</div>
       <button class="nav on" type="button" data-view="tokens"><span class="lbl">Token save</span></button>
       <button class="nav" type="button" data-view="accuracy"><span class="lbl">Accuracy</span></button>
+      <button class="nav" type="button" data-view="indep"><span class="lbl">Independence</span></button>
       <div class="grp">Reference</div>
       <button class="nav" type="button" data-view="methods"><span class="lbl">Data &amp; methods</span></button>
       <div class="foot">
@@ -211,9 +212,10 @@ table.mx tbody tr.small-n td.na{
   };
 
   const state = {
-    view: "tokens", // tokens | accuracy | methods
+    view: "tokens", // tokens | accuracy | indep | methods
     mode: "on", // on | off | side
     pairingMode: "auto", // auto | all_ids | both_finished
+    indepMetric: "tokens", // tokens | accuracy (shown one at a time, never side by side)
     collapsed: new Set(),
   };
 
@@ -443,7 +445,7 @@ table.mx tbody tr.small-n td.na{
     }
     return `<th class="${sepCls}sec-th" colspan="${expandedCols}" data-sec-id="${esc(secKey)}" data-info-tip="${esc(infoTip)}">` +
       `<span class="sec-lbl"><span class="sec-t"><span>${esc(titleText)}</span>${infoIconHtml(infoTip, plainLabel)}</span>` +
-      (subText ? `<span class="hyp">${esc(subText)}</span>` : "") +
+      (subText ? `<span class="hyp">${esc(subText).replace(/\n/g, "<br>")}</span>` : "") +
       `</span>` +
       `<button type="button" class="sec-min" data-act="toggleSec" data-sec="${esc(secKey)}" title="Minimize ${esc(plainLabel)}" aria-label="Minimize ${esc(plainLabel)}" aria-expanded="true">` +
       `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>` +
@@ -629,6 +631,11 @@ table.mx tbody tr.small-n td.na{
       ["side", "Side by side"],
     ].map(([v, lab]) => `<button type="button" class="${state.mode === v ? "on" : ""}" data-act="mode" data-value="${v}">${lab}</button>`).join("");
 
+    const indepMetrics = [
+      ["tokens", "Token use"],
+      ["accuracy", "Accuracy"],
+    ].map(([v, lab]) => `<button type="button" class="${state.indepMetric === v ? "on" : ""}" data-act="indepMetric" data-value="${v}" aria-pressed="${state.indepMetric === v ? "true" : "false"}">${lab}</button>`).join("");
+
     const rules = [
       ["auto", "Auto"],
       ["all_ids", "All ids"],
@@ -638,11 +645,13 @@ table.mx tbody tr.small-n td.na{
       return `<button type="button" class="${on ? "on" : ""}" data-act="pair" data-value="${v}">${lab}</button>`;
     }).join("");
 
-    const showPair = state.view === "accuracy";
+    const showIndepToggle = state.view === "indep";
+    const showPair = state.view === "accuracy" || (state.view === "indep" && state.indepMetric === "accuracy");
 
     return `<div class="filters">
-      <div class="fl"><span class="k">Thinking</span><div class="seg" role="radiogroup">${modes}</div></div>
-      ${showPair ? `<div class="fl"><span class="k">Accuracy pairing</span><div class="seg" role="radiogroup">${rules}</div></div>` : ""}
+      <div class="fl"><span class="k">Thinking</span><div class="seg" role="radiogroup" aria-label="Thinking mode">${modes}</div></div>
+      ${showIndepToggle ? `<div class="fl"><span class="k">Independence view</span><div class="seg" role="radiogroup" aria-label="Independence view">${indepMetrics}</div></div>` : ""}
+      ${showPair ? `<div class="fl"><span class="k">Accuracy pairing</span><div class="seg" role="radiogroup" aria-label="Accuracy pairing">${rules}</div></div>` : ""}
       <div class="spacer"></div>
     </div>`;
   }
@@ -923,6 +932,314 @@ table.mx tbody tr.small-n td.na{
       </div></div>`;
   }
 
+  function indepTokZeroArmTip(row, m, compLabel) {
+    if (!row) return "NA — arm component sum is 0 (multiplicative independence ratio undefined)";
+    const nStr = fmtSameGroundN(row.n, row.n_total);
+    return `NA — thinking-${m} · ${row.scope} · ${compLabel} (${row.token_field}) · ${nStr} · pairing = both_finished (4-arm) · all arm sums are 0 when thinking is disabled (multiplicative ratio undefined)`;
+  }
+
+  function indepTokCellTip(row, m, compLabel) {
+    if (!row) return "";
+    const nStr = fmtSameGroundN(row.n, row.n_total);
+    const bUsed = row.boot_draws_used || packet.b_boot;
+    const pv = fnum(row.p_two_sided);
+    const gate = pv == null ? "—" : (pv < 0.05 ? "reject H0" : "retain H0");
+    const obsSave = fmtSignedPct(row.observed_SX_savings_pct, 1);
+    const predSave = fmtSignedPct(row.predicted_SX_savings_pct_if_multiplicative, 1);
+    const ratioStr = row.interaction_ratio_observed_over_predicted != null
+      ? Number(row.interaction_ratio_observed_over_predicted).toFixed(3) + "×"
+      : "—";
+    const ciLo = row.boot_log_interaction_ci95_low != null ? Number(row.boot_log_interaction_ci95_low).toFixed(3) : "—";
+    const ciHi = row.boot_log_interaction_ci95_high != null ? Number(row.boot_log_interaction_ci95_high).toFixed(3) : "—";
+    return `thinking-${m} · U, S, X, SX · ${compLabel} (${row.token_field}) · ${nStr} · pairing = both_finished (4-arm) · H0: (M_SX/M_U) = (M_S/M_U)·(M_X/M_U) (M_SX·M_U = M_S·M_X) · H1: M_SX·M_U ≠ M_S·M_X · two-sided case bootstrap (B=${bUsed}), decision level p=0.05 (${gate}) · observed SX save = ${obsSave}, predicted multiplicative SX save = ${predSave}, obs/pred ratio = ${ratioStr}, 95% CI log interaction = [${ciLo}, ${ciHi}] · ΣU=${fmtInt(row.sum_U)}, ΣS=${fmtInt(row.sum_S)}, ΣX=${fmtInt(row.sum_X)}, ΣSX=${fmtInt(row.sum_SX)}`;
+  }
+
+  function renderIndepTokens() {
+    const modes = viewModes();
+    const one = modes.length === 1;
+    const title = `Independence · token use · ${one ? "thinking " + modes[0] : "side by side"}`;
+    const pageTip = "Tests four-arm multiplicative independence of S and X (SX = S × X) on exact succeeded-run Input and grouped Output token components (Reasoning, Out excl. reasoning, Consolidated output) across all 14 scoring sets on identical both_finished case_ids within each thinking mode. H0: (M_SX / M_U) = (M_S / M_U) × (M_X / M_U), equivalently M_SX × M_U = M_S × M_X; H1: (M_SX / M_U) ≠ (M_S / M_U) × (M_X / M_U), equivalently M_SX × M_U ≠ M_S × M_X — two-sided paired 4-arm case bootstrap (B = 10,000), decision level p = 0.05. X, SX, and Independence cells are numeric only where X applies at 100% (memory_kv, memory_vector) and masked diagonal NA elsewhere (and on thinking-off Reasoning where arm sums are 0). Use the Independence view toggle to switch to Accuracy (one view at a time).";
+    const sub = `14 scoring sets (same thinking mode, identical case_ids, pairing = both_finished; exact succeeded-run tokens, prerequisites &amp; failed trials excluded). Four-arm multiplicative independence: <b>H0:</b> (M<sub>SX</sub> / M<sub>U</sub>) = (M<sub>S</sub> / M<sub>U</sub>) × (M<sub>X</sub> / M<sub>U</sub>), equivalently M<sub>SX</sub> · M<sub>U</sub> = M<sub>S</sub> · M<sub>X</sub>; <b>H1:</b> M<sub>SX</sub> · M<sub>U</sub> ≠ M<sub>S</sub> · M<sub>X</sub> — two-sided, decision level p = 0.05. Raw token sums for U, S, X, SX followed by two-sided independence p-values on Input and grouped Output (Reasoning, Out excl. reasoning, Consolidated output); X, SX, and Independence numeric only on memory_kv &amp; memory_vector, otherwise NA.`;
+
+    const indepCols = [
+      ["input", "Input", "Two-sided 4-arm multiplicative independence p-value on exact Input tokens (prompt_tokens): H0: (M_SX/M_U) = (M_S/M_U)·(M_X/M_U), equivalently M_SX·M_U = M_S·M_X; H1: M_SX·M_U ≠ M_S·M_X; two-sided, decision level p = 0.05", false, false],
+      ["reasoning", "Reasoning", "Two-sided 4-arm multiplicative independence p-value on Reasoning tokens: H0: M_SX·M_U = M_S·M_X; H1: M_SX·M_U ≠ M_S·M_X; two-sided, decision level p = 0.05 (NA when arm sums are 0)", true, true],
+      ["sole_output", "Out (excl. reas.)", "Two-sided 4-arm multiplicative independence p-value on Output excluding reasoning (output_tokens − reasoning_tokens): H0: M_SX·M_U = M_S·M_X; H1: M_SX·M_U ≠ M_S·M_X; two-sided, decision level p = 0.05", true, false],
+      ["consolidated_output", "Cons. out", "Two-sided 4-arm multiplicative independence p-value on Consolidated output (output_tokens): H0: M_SX·M_U = M_S·M_X; H1: M_SX·M_U ≠ M_S·M_X; two-sided, decision level p = 0.05", true, false],
+    ];
+
+    const sections = [];
+    ARMS_ALL.forEach((a) => {
+      sections.push({
+        kind: "raw",
+        arm: a,
+        secKey: `indep:raw_${a}`,
+        plain: `Raw token use · ${a}`,
+        titleText: `Raw token use · ${a}`,
+        subText: "set sum · succeeded run",
+        infoTip: `Shows exact succeeded-run token sums per set for ${ARM_DESC[a]} on paired both_finished scoring case_ids, split into Input (prompt_tokens) and grouped Output: Reasoning, Out (excl. reasoning), and Consolidated output (output_tokens).`,
+        cols: RAW_TOK_COLS.length,
+      });
+    });
+    sections.push({
+      kind: "indep_tok",
+      secKey: "indep:tok_test",
+      plain: "Independence · SX = S × X",
+      titleText: "Independence · SX = S × X",
+      subText: "H0: M_SX·M_U = M_S·M_X · H1: M_SX·M_U ≠ M_S·M_X · two-sided, p=0.05",
+      infoTip: "Tests four-arm multiplicative independence of S and X on exact succeeded-run token components (Input on the left; grouped Output on the right: Reasoning, Out excl. reasoning, Consolidated output) using paired 4-arm case bootstrap (B = 10,000, exact integer cross-products) on identical both_finished case_ids. H0: (M_SX / M_U) = (M_S / M_U) × (M_X / M_U), equivalently M_SX × M_U = M_S × M_X. H1: (M_SX / M_U) ≠ (M_S / M_U) × (M_X / M_U), equivalently M_SX × M_U ≠ M_S × M_X. Two-sided test, decision level p = 0.05 (green marks p < 0.05). Numeric only on memory_kv and memory_vector where X applies at 100%; masked diagonal NA elsewhere and on thinking-off Reasoning where all arm sums are 0.",
+      cols: indepCols.length,
+    });
+
+    const perMode = sections.reduce((acc, s) => acc + (isCollapsed(s.secKey) ? 1 : s.cols), 0);
+
+    function modeHead() {
+      return modes.map((m) => {
+        const lab = `thinking-${m} · pairing: both_finished · exact succeeded-run tokens`;
+        return `<th class="sep mode-th" colspan="${perMode}"><span class="mode-lbl">${esc(lab)}</span></th>`;
+      }).join("");
+    }
+
+    function sectionHead() {
+      return modes.map(() =>
+        sections.map((s) => secHeadCell(s.secKey, s.titleText, s.subText, s.plain, s.infoTip, s.cols, 3, true)).join("")
+      ).join("");
+    }
+
+    function groupHead() {
+      return modes.map(() => {
+        let h = "";
+        sections.forEach((s) => {
+          if (isCollapsed(s.secKey)) return;
+          if (s.kind === "raw") {
+            const inCol = RAW_TOK_COLS[0];
+            h += `<th class="sep" rowspan="2" title="${esc(inCol[2])}">${esc(inCol[1])}</th>`;
+            h += `<th class="out-grp-th" colspan="3" title="Output tokens: Reasoning, Output excluding reasoning (sole output), and Consolidated output (sole + reasoning)">Output</th>`;
+          } else {
+            const inCol = indepCols[0];
+            h += `<th class="sep in-grp-th" rowspan="2" title="${esc(inCol[2])}">${esc(inCol[1])}<span class="hyp">p (2-sided)</span></th>`;
+            h += `<th class="out-grp-th" colspan="3" title="Output token components (Reasoning, Out excl. reasoning, Consolidated output) — H0: (M_SX/M_U) = (M_S/M_U)·(M_X/M_U), equivalently M_SX·M_U = M_S·M_X; H1: M_SX·M_U ≠ M_S·M_X; two-sided, decision level p = 0.05">Output<span class="hyp">p (2-sided)</span></th>`;
+          }
+        });
+        return h;
+      }).join("");
+    }
+
+    function leafHead() {
+      return modes.map(() => {
+        let h = "";
+        sections.forEach((s) => {
+          if (isCollapsed(s.secKey)) return;
+          const cols = s.kind === "raw" ? RAW_TOK_COLS : indepCols;
+          for (let k = 1; k < cols.length; k++) {
+            const [_ck, clab, cdesc, _isOut, isOutFirst] = cols[k];
+            h += `<th class="out-sub-th${isOutFirst ? " out-first" : ""}" title="${esc(cdesc)}">${esc(clab)}</th>`;
+          }
+        });
+        return h;
+      }).join("");
+    }
+
+    function cellsForMode(scope, m) {
+      const rule = "both_finished";
+      const xOk = XFULL.has(scope);
+      const raw = IX.raw.get([m, scope, rule].join("|"));
+      const rawTok = IX.rawTok.get([m, scope, rule].join("|"));
+      let html = "";
+
+      sections.forEach((s) => {
+        if (isCollapsed(s.secKey)) {
+          html += collapsedBodyCell(s.plain, true);
+          return;
+        }
+        if (s.kind === "raw") {
+          html += renderRawTokenArmCells(rawTok, raw, s.arm, xOk, true);
+          return;
+        }
+        if (!xOk) {
+          indepCols.forEach(([_ck, _clab, _cdesc, _isOut, isOutFirst], k) => {
+            html += naCell(raw, k === 0, null, isOutFirst ? "out-first" : "");
+          });
+          return;
+        }
+        indepCols.forEach(([ckey, clab, _cdesc, isOut, isOutFirst], k) => {
+          const row = IX.indCompT.get([m, scope, ckey].join("|"));
+          const sep = k === 0;
+          const extraCls = isOutFirst ? "out-first" : "";
+          if (row && row.ratio_defined === false) {
+            html += naCell(null, sep, indepTokZeroArmTip(row, m, clab), extraCls);
+            return;
+          }
+          if (!row) {
+            html += `<td class="num${sep ? " sep" : ""}${isOut ? " out-cell" : ""}${isOutFirst ? " out-first" : ""}">—</td>`;
+            return;
+          }
+          const pv = fnum(row.p_two_sided);
+          const sig = pv != null && pv < 0.05;
+          const tip = indepTokCellTip(row, m, clab);
+          const cls = "num" + (sep ? " sep" : "") + (isOut ? " out-cell" : "") + (isOutFirst ? " out-first" : "") + (sig ? " sig" : "");
+          html += `<td class="${cls}" title="${esc(tip)}"><span class="p">${esc(fmtP(pv))}</span></td>`;
+        });
+      });
+
+      return html;
+    }
+
+    const body = CATS.map((scope) =>
+      renderSetRow(scope, modes.map((m) => cellsForMode(scope, m)).join(""))
+    ).join("");
+
+    const thead = `
+      <tr>
+        <th class="l" rowspan="4">Set</th>
+        ${modeHead()}
+      </tr>
+      <tr class="sub">${sectionHead()}</tr>
+      <tr class="sub2">${groupHead()}</tr>
+      <tr class="sub3">${leafHead()}</tr>`;
+
+    const footTxt = `Same-ground rule: identical scoring case_ids across U, S, X, SX within each thinking mode (pairing = both_finished; 0 unfinished slots across 3,127 cases/mode; exact succeeded-run tokens, failed trials excluded). Four-arm multiplicative independence: H0: (M_SX / M_U) = (M_S / M_U) × (M_X / M_U), equivalently M_SX · M_U = M_S · M_X; H1: M_SX · M_U ≠ M_S · M_X — two-sided paired 4-arm case bootstrap (B = ${esc(packet.b_boot)}, exact integer cross-products, SHA-256 seed ${esc(packet.seed)}), decision level p = 0.05 (green: p &lt; 0.05). Diagonal NA where X &lt; 100% or any arm sum is 0 (thinking-off Reasoning). Grayed rows: small sets with n &lt; 30.`;
+
+    return `${headHtml(title, sub, pageTip)}
+      ${filtersHtml()}
+      <div class="content"><div class="panel">
+        <div class="ph"><h2>Independence · token use (SX = S × X)</h2><span class="meta">Succeeded-run tokens · U, S, X, SX raw components &amp; two-sided 4-arm multiplicative independence p-values (p=0.05) · X / SX numeric on memory_kv &amp; memory_vector</span></div>
+        <div class="pb"><table class="mx"><thead>${thead}</thead><tbody>${body}</tbody></table></div>
+        <div class="pf">${footTxt}</div>
+      </div></div>`;
+  }
+
+  function renderIndepAccuracy() {
+    const modes = viewModes();
+    const one = modes.length === 1;
+    const title = `Independence · accuracy · ${one ? "thinking " + modes[0] : "side by side"}`;
+    const pageTip = "Tests four-arm multiplicative independence of S and X (SX = S × X) on task accuracy across all 14 scoring sets on identical case_ids within each thinking mode under the active pairing rule. H0: (M_SX / M_U) = (M_S / M_U) × (M_X / M_U), equivalently M_SX × M_U = M_S × M_X (where M_a is arm accuracy / correct count); H1: (M_SX / M_U) ≠ (M_S / M_U) × (M_X / M_U), equivalently M_SX × M_U ≠ M_S × M_X — two-sided paired 4-arm case bootstrap (B = 10,000), decision level p = 0.05. X, SX, and Independence cells are numeric only where X applies at 100% (memory_kv, memory_vector) and masked diagonal NA elsewhere. Use the Independence view toggle to switch to Token use (one view at a time).";
+    const sub = `14 scoring sets across U, S, X, and SX (same thinking mode, identical case_ids, and active pairing rule; prerequisites excluded). Four-arm multiplicative independence on accuracy: <b>H0:</b> (M<sub>SX</sub> / M<sub>U</sub>) = (M<sub>S</sub> / M<sub>U</sub>) × (M<sub>X</sub> / M<sub>U</sub>), equivalently M<sub>SX</sub> · M<sub>U</sub> = M<sub>S</sub> · M<sub>X</sub>; <b>H1:</b> M<sub>SX</sub> · M<sub>U</sub> ≠ M<sub>S</sub> · M<sub>X</sub> — two-sided, decision level p = 0.05. Raw accuracy for U, S, X, SX followed by multiplicative Predicted SX and two-sided independence p-value; X, SX, and Independence numeric only on memory_kv &amp; memory_vector, otherwise NA.`;
+
+    const rawSecKey = "indep:acc_raw";
+    const indSecKey = "indep:acc_test";
+    const rawCols = 1 + ARMS_ALL.length; // n, U, S, X, SX
+    const indCols = 2; // Predicted SX, p (2-sided)
+    const rawTip = "Shows paired scoring case count n and raw task accuracy (%) for arms U, S, X, and SX on identical case_ids within the thinking mode under the active pairing rule (X and SX numeric on memory_kv and memory_vector, masked NA elsewhere).";
+    const indTip = "Tests four-arm multiplicative independence of S and X on task accuracy using paired 4-arm case bootstrap (B = 10,000, exact integer cross-products) on identical scoring case_ids under the active pairing rule. Shows multiplicative Predicted SX = (acc_S × acc_X) / acc_U and the two-sided p-value. H0: (M_SX / M_U) = (M_S / M_U) × (M_X / M_U), equivalently M_SX × M_U = M_S × M_X. H1: (M_SX / M_U) ≠ (M_S / M_U) × (M_X / M_U), equivalently M_SX × M_U ≠ M_S × M_X. Two-sided test, decision level p = 0.05 (green marks p < 0.05). Numeric only on memory_kv and memory_vector where X applies at 100%; masked diagonal NA elsewhere.";
+    const perMode = (isCollapsed(rawSecKey) ? 1 : rawCols) + (isCollapsed(indSecKey) ? 1 : indCols);
+
+    function modeHead() {
+      return modes.map((m) => {
+        const rule = pairingFor(m);
+        const lab = `thinking-${m} · pairing: ${rule}`;
+        return `<th class="sep mode-th" colspan="${perMode}"><span class="mode-lbl">${esc(lab)}</span></th>`;
+      }).join("");
+    }
+
+    function sectionHead() {
+      return modes.map(() => {
+        let h = "";
+        h += secHeadCell(rawSecKey, "Raw accuracy", "same case_ids", "Raw accuracy", rawTip, rawCols, 2, true);
+        h += secHeadCell(indSecKey, "Independence · SX = S × X", "H0: M_SX·M_U = M_S·M_X · H1: M_SX·M_U ≠ M_S·M_X\ntwo-sided, decision level p=0.05", "Independence · SX = S × X", indTip, indCols, 2, true);
+        return h;
+      }).join("");
+    }
+
+    function subHeads() {
+      return modes.map(() => {
+        let h = "";
+        if (!isCollapsed(rawSecKey)) {
+          h += `<th class="sep">n</th>`;
+          ARMS_ALL.forEach((a) => { h += `<th>${a}</th>`; });
+        }
+        if (!isCollapsed(indSecKey)) {
+          h += `<th class="sep" title="Multiplicative null expectation for SX accuracy: (acc_S / acc_U) × (acc_X / acc_U) × acc_U = (acc_S × acc_X) / acc_U">Predicted SX</th>`;
+          h += `<th title="Two-sided 4-arm paired case-bootstrap p-value (B = 10,000, exact integer cross-products) for H0: M_SX·M_U = M_S·M_X vs H1: M_SX·M_U ≠ M_S·M_X, decision level p = 0.05">p (2-sided)</th>`;
+        }
+        return h;
+      }).join("");
+    }
+
+    function cellsForMode(scope, m) {
+      const rule = pairingFor(m);
+      const xOk = XFULL.has(scope);
+      const raw = IX.raw.get([m, scope, rule].join("|"));
+      const nVal = raw ? raw.n_U : null;
+      const nTot = raw && raw.n_total != null ? raw.n_total : nVal;
+      let html = "";
+
+      if (isCollapsed(rawSecKey)) {
+        html += collapsedBodyCell("Raw accuracy", true);
+      } else {
+        const nTip = nVal == null
+          ? ""
+          : `thinking-${m} · ${fmtSameGroundN(nVal, nTot)} · pairing = ${rule} (prerequisites excluded)`;
+        html += `<td class="num sep"${nTip ? ` title="${esc(nTip)}"` : ""}>${nVal != null ? esc(String(nVal)) : "—"}</td>`;
+        ARMS_ALL.forEach((a) => {
+          if ((a === "X" || a === "SX") && !xOk) {
+            html += naCell(raw, false);
+            return;
+          }
+          const key = "acc_" + a + "_pct";
+          const cKey = "correct_" + a;
+          const nKey = "n_" + a;
+          const tip = raw ? `thinking-${m} · ${a}: ${raw[cKey]}/${raw[nKey]} · ${fmtSameGroundN(raw[nKey], nTot)} · pairing = ${rule}` : "";
+          html += `<td class="num"${tip ? ` title="${esc(tip)}"` : ""}>${raw ? esc(fmtPct(raw[key])) : "—"}</td>`;
+        });
+      }
+
+      if (isCollapsed(indSecKey)) {
+        html += collapsedBodyCell("Independence · SX = S × X", true);
+      } else if (!xOk) {
+        html += naCell(raw, true);
+        html += naCell(raw, false);
+      } else {
+        const row = IX.indA.get([m, scope, rule].join("|"));
+        if (!row) {
+          html += `<td class="num sep">—</td><td class="num">—</td>`;
+        } else {
+          const pv = fnum(row.p_two_sided);
+          const sig = pv != null && pv < 0.05;
+          const gate = pv == null ? "—" : (pv < 0.05 ? "reject H0" : "retain H0");
+          const predPct = row.predicted_acc_SX_if_multiplicative != null ? 100 * row.predicted_acc_SX_if_multiplicative : null;
+          const ratioStr = row.interaction_ratio_observed_over_predicted != null
+            ? Number(row.interaction_ratio_observed_over_predicted).toFixed(3) + "×"
+            : "—";
+          const ciLo = row.boot_log_interaction_ci95_low != null ? Number(row.boot_log_interaction_ci95_low).toFixed(3) : "—";
+          const ciHi = row.boot_log_interaction_ci95_high != null ? Number(row.boot_log_interaction_ci95_high).toFixed(3) : "—";
+          const nStr = fmtSameGroundN(row.n, row.n_total);
+          const baseTip = `thinking-${m} · U, S, X, SX · ${nStr} · pairing = ${rule} (4-arm; U:${row.correct_U}/${row.n}, S:${row.correct_S}/${row.n}, X:${row.correct_X}/${row.n}, SX:${row.correct_SX}/${row.n}) · H0: (M_SX/M_U) = (M_S/M_U)·(M_X/M_U) (M_SX·M_U = M_S·M_X) · H1: M_SX·M_U ≠ M_S·M_X · two-sided case bootstrap (B=${row.boot_draws_used}), decision level p=0.05 (${gate}) · observed SX = ${fmtPct(100 * row.acc_SX, 1)}, predicted SX = ${fmtPct(predPct, 1)}, obs/pred ratio = ${ratioStr}, 95% CI log interaction = [${ciLo}, ${ciHi}]`;
+          html += `<td class="num sep" title="${esc(baseTip)}">${esc(fmtPct(predPct, 1))}</td>`;
+          html += `<td class="num${sig ? " sig" : ""}" title="${esc(baseTip)}"><span class="p">${esc(fmtP(pv))}</span></td>`;
+        }
+      }
+
+      return html;
+    }
+
+    const body = CATS.map((scope) =>
+      renderSetRow(scope, modes.map((m) => cellsForMode(scope, m)).join(""))
+    ).join("");
+
+    const thead = `
+      <tr>
+        <th class="l" rowspan="3">Set</th>
+        ${modeHead()}
+      </tr>
+      <tr class="sub">${sectionHead()}</tr>
+      <tr class="sub2">${subHeads()}</tr>`;
+
+    const footTxt = `Same-ground rule: every figure pairs identical scoring case_ids across U, S, X, SX within the same thinking mode under the active pairing rule (Auto = all_ids on thinking-on, both_finished on thinking-off; 0 unfinished slots across all 3,127 cases/mode). Four-arm multiplicative independence: H0: (M_SX / M_U) = (M_S / M_U) × (M_X / M_U), equivalently M_SX · M_U = M_S · M_X; H1: M_SX · M_U ≠ M_S · M_X — two-sided paired 4-arm case bootstrap (B = ${esc(packet.b_boot)}, exact integer cross-products, SHA-256 seed ${esc(packet.seed)}), decision level p = 0.05 (green: p &lt; 0.05). Diagonal NA where X &lt; 100%. Grayed rows: small sets with n &lt; 30.`;
+
+    return `${headHtml(title, sub, pageTip)}
+      ${filtersHtml()}
+      <div class="content"><div class="panel">
+        <div class="ph"><h2>Independence · accuracy (SX = S × X)</h2><span class="meta">U, S, X, SX raw accuracy, multiplicative Predicted SX &amp; two-sided 4-arm independence p-values (p=0.05) · X / SX numeric on memory_kv &amp; memory_vector</span></div>
+        <div class="pb"><table class="mx"><thead>${thead}</thead><tbody>${body}</tbody></table></div>
+        <div class="pf">${footTxt}</div>
+      </div></div>`;
+  }
+
+  function renderIndep() {
+    return state.indepMetric === "accuracy" ? renderIndepAccuracy() : renderIndepTokens();
+  }
+
   function fmtMethodsP(v) {
     const s = fmtP(v);
     return s.startsWith("<") ? "p " + s : "p = " + s;
@@ -943,7 +1260,7 @@ table.mx tbody tr.small-n td.na{
     const inflOn = dOn ? dOn.payload_inflation_ratio_U.toFixed(2) + "×" : "—";
     const inflOff = dOff ? dOff.payload_inflation_ratio_U.toFixed(2) + "×" : "—";
 
-    const pageTip = "Reference documentation defining succeeded-run token components, same-ground pairing rules, X/SX and zero-control NA masking, and the statistical estimators and hypothesis tests (decision level p = 0.05) shown on the Token save and Accuracy dashboards.";
+    const pageTip = "Reference documentation defining succeeded-run token components, same-ground pairing rules, X/SX and zero-control NA masking, and the statistical estimators and hypothesis tests (decision level p = 0.05) shown on the Token save, Accuracy, and Independence dashboards.";
 
     return `${headHtml("Data & methods", "Same-ground pairing rule, succeeded-run token component definitions, estimators, and hypothesis tests", pageTip)}
       ${filtersHtml()}
@@ -963,7 +1280,7 @@ table.mx tbody tr.small-n td.na{
           </ul>
         </section>
         <section><h2>Dashboards, collapsible sections, information tooltips &amp; NA masking</h2>
-          <p>Main table rows are the 14 scoring sets across two results views: <b>Token save</b> and <b>Accuracy</b>. Each set label shows its scoring-case count (for example, <code>live_parallel (n = 2)</code>), and sets with <code>n &lt; 30</code> (<code>live_parallel</code>, <code>live_relevance</code>, and <code>live_parallel_multiple</code>) are grayed out while keeping all numbers readable. Arms <b>U, S, X, SX</b> are all shown by default, pairwise hypothesis comparisons are vs control <b>U</b> (<code>S vs U</code>, <code>X vs U</code>, <code>SX vs U</code>), every major heading includes an information tooltip icon, and every main column-group section has a top-right minimize icon button that collapses it to a minimum-width column with a circle-plus button to expand it back. Because <b>X</b> is applied on 100% of cases only on <code>memory_kv</code> and <code>memory_vector</code>, X and SX cells remain masked diagonal NA on the other 12 sets.</p>
+          <p>Main table rows are the 14 scoring sets across three results views: <b>Token save</b>, <b>Accuracy</b>, and <b>Independence</b> (which toggles between <b>Token use</b> and <b>Accuracy</b>, one view at a time). Each set label shows its scoring-case count (for example, <code>live_parallel (n = 2)</code>), and sets with <code>n &lt; 30</code> (<code>live_parallel</code>, <code>live_relevance</code>, and <code>live_parallel_multiple</code>) are grayed out while keeping all numbers readable. Arms <b>U, S, X, SX</b> are all shown by default, every major heading includes an information tooltip icon, and every main column-group section has a top-right minimize icon button that collapses it to a minimum-width column with a circle-plus button to expand it back. Because <b>X</b> is applied on 100% of cases only on <code>memory_kv</code> and <code>memory_vector</code>, X, SX, and Independence cells remain masked diagonal NA on the other 12 sets.</p>
         </section>
         <section><h2>Token save dashboard</h2>
           <ul>
@@ -980,6 +1297,13 @@ table.mx tbody tr.small-n td.na{
             <li>Displays raw accuracy for <b>U, S, X, SX</b> followed by pairwise comparisons vs control <b>U</b> (<code>S vs U</code>, <code>X vs U</code>, <code>SX vs U</code>).</li>
             <li><b>Hypotheses:</b> <code>H0: no difference in accuracy</code>; <code>H1: difference in accuracy</code> between the editor and control U, tested by two-tailed exact paired McNemar on discordant pairs at decision level <code>p = 0.05</code> (green for p &lt; 0.05).</li>
             <li>Default <b>Auto</b> pairing: <i>all_ids</i> on thinking-on and <i>both_finished</i> on thinking-off (identical 3,127 scoring case_ids per mode).</li>
+          </ul>
+        </section>
+        <section><h2>Independence dashboard (SX = S × X)</h2>
+          <ul>
+            <li><b>Single-page toggle:</b> switches between <b>Token use</b> (formatted like <b>Token save</b>: raw succeeded-run sums for <b>U, S, X, SX</b> and two-sided independence p-values on <b>Input</b> and grouped <b>Output</b> — <b>Reasoning</b>, <b>Out excl. reas.</b>, <b>Cons. out</b>, without a displayed Total-token test block) and <b>Accuracy</b> (formatted like <b>Accuracy</b>: raw accuracy for <b>U, S, X, SX</b> with multiplicative <b>Predicted SX</b> and two-sided independence p-value), showing one view at a time (never side by side).</li>
+            <li><b>Four-arm multiplicative hypotheses:</b> <code>H0: (M_SX / M_U) = (M_S / M_U) × (M_X / M_U)</code> (equivalently <code>M_SX · M_U = M_S · M_X</code>); <code>H1: (M_SX / M_U) ≠ (M_S / M_U) × (M_X / M_U)</code> (equivalently <code>M_SX · M_U ≠ M_S · M_X</code>), where <i>M<sub>a</sub></i> is arm <i>a</i>'s cohort token-component sum or correct-case count on identical 4-arm paired case_ids within the thinking mode.</li>
+            <li><b>Estimator &amp; decision level:</b> two-sided paired 4-arm case bootstrap (B = ${esc(packet.b_boot)}, exact integer cross-products, collision-free SHA-256 seed = ${esc(packet.seed)}), decision level <code>p = 0.05</code> (green for p &lt; 0.05; MC SE ~0.0032 near p = 0.05). Masked diagonal <b>NA</b> outside <code>memory_kv</code> and <code>memory_vector</code> and on <code>thinking-off</code> <b>Reasoning</b> where all arm sums are 0.</li>
           </ul>
         </section>
         <section><h2>Arms</h2>
@@ -1035,6 +1359,7 @@ table.mx tbody tr.small-n td.na{
     let html;
     if (state.view === "tokens") html = renderTokens();
     else if (state.view === "accuracy") html = renderAccuracy();
+    else if (state.view === "indep") html = renderIndep();
     else html = renderMethods();
     main.innerHTML = html;
   }
@@ -1083,6 +1408,7 @@ table.mx tbody tr.small-n td.na{
     const act = btn.dataset.act;
     if (act === "mode") state.mode = btn.dataset.value;
     else if (act === "pair") state.pairingMode = btn.dataset.value;
+    else if (act === "indepMetric") state.indepMetric = btn.dataset.value;
     else if (act === "toggleSec") {
       const sec = btn.dataset.sec;
       if (sec) {

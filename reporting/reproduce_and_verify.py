@@ -52,7 +52,7 @@ EXPECTED_SHAS = {
     "per_case_accuracy_tokens.csv": "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f",
     "per_case_step0_pre_payload_tokens.csv": "0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6",
     "per_case_token_components.csv": "ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db",
-    "dashboard.html": "ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7",
+    "dashboard.html": "485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38",
 }
 
 FORBIDDEN_ARTIFACT_SHAS = {
@@ -67,6 +67,7 @@ FORBIDDEN_ARTIFACT_SHAS = {
     "e68593ea3d2c17d8288f0bc9d53c2e9e368876b7b949f9eeea9ec55de6210ed2": "Superseded intermediate split dashboard with Overview/Independence",
     "7425d66cf8c6bf13861a2da53396f459a632a66be4882e4f3d8007dc18f0d179": "Superseded temporary summary-row dashboard",
     "6b48f7bc66f571273b9d5d2fd41df3277979fade90da3772d0c55547912db991": "Superseded pre-set-n-labels perspectives dashboard",
+    "ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7": "Superseded pre-independence-page perspectives dashboard",
 }
 
 EXPECTED_FOUR_SLOTS = {

@@ -18,8 +18,8 @@
 | **Statistical test engine** | [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/stat_tests.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/stat_tests.py) | Computes paired exact McNemar accuracy tests, one-sided sign-flip permutation and case-bootstrap token-save tests, 4-arm multiplicative independence tests, and X-fire strata tables (`SEED = 20261204`, `B = 10,000`, length-prefixed SHA-256 PRNG seeding). |
 | **25,016-slot ledger verifier** | [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/verify_stat_tests.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/verify_stat_tests.py) | Independently recomputes all `25,016` scoring slots directly from raw `bills.jsonl` and BFCL `*_result.json` / `*_score.json` files and checks consistency across the per-case and statistical CSVs. |
 | **JSON & Markdown table builders** | [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_dashboard_data.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_dashboard_data.py), [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/make_report.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/make_report.py) | Build tidy `dashboard_data.json` and Markdown summary tables from `--data-dir`. |
-| **Reporting dashboard builder** | [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py) | Deterministically computes all `19` `#packet` datasets (`2,594` records, `766` unique length-prefixed SHA-256 PRNG seeds) and writes the self-contained perspectives HTML dashboard (`Results`: `Token save`, `Accuracy`; `Reference`: `Data & methods`). |
-| **Independent auditors & regression tests** | [`reporting/audit_dashboard_perspectives.py`](audit_dashboard_perspectives.py), [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/verify_reaudit_split_dashboard.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/verify_reaudit_split_dashboard.py), [`studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py`](../studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py) | Independent raw-bill, `#packet`, and headless-Chrome DOM auditors (`12` interactive table states, `3,584` rendered data cells, `65` heading tooltips, `9` collapsible sections, set `n` labels and `n < 30` graying, absence of `Overview`, `Independence`, and `All cases` summary rows) plus `7` negative-injection token-binding regression unit tests. |
+| **Reporting dashboard builder** | [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py) | Deterministically computes all `19` `#packet` datasets (`2,594` records, `766` unique length-prefixed SHA-256 PRNG seeds) and writes the self-contained perspectives HTML dashboard (`Results`: `Token save`, `Accuracy`, `Independence`; `Reference`: `Data & methods`). |
+| **Independent auditors & regression tests** | [`reporting/audit_dashboard_perspectives.py`](audit_dashboard_perspectives.py), [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/verify_reaudit_split_dashboard.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/verify_reaudit_split_dashboard.py), [`studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py`](../studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py) | Independent raw-bill, `#packet`, and headless-Chrome DOM auditors (`24` interactive table states, `5,880` rendered data cells, `121` heading tooltips, `21` hover popovers, `16` collapsible sections, set `n` labels and `n < 30` graying, `Independence` `Token use`/`Accuracy` toggle exclusivity, absence of `Overview`, `S vs X`, and `All cases` summary rows) plus `7` negative-injection token-binding regression unit tests. |
 | **Protocol v1.1 scaffold** | [`src/tool_compression/`](../src/tool_compression) | Unpaid Evaluation Protocol v1.1 & Week 1 compression, grouping, suffix-inspection, and manifest CLI (`python3 -m tool_compression`). |
 
 ---
@@ -30,8 +30,8 @@
 
 | Folder / File Path | Contents & Role | Expected SHA-256 / Reference |
 |---|---|---|
-| [`reporting/dashboard.html`](dashboard.html) | Self-contained perspectives reporting dashboard (`14` scoring-set rows with `(n = N)` labels, `n < 30` rows grayed out, no `All cases` summary row, no `Overview` or `Independence` views; open directly in any browser) | `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7` |
-| [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html) | Builder-location copy of the reporting dashboard (byte-for-byte identical to `reporting/dashboard.html`) | `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7` |
+| [`reporting/dashboard.html`](dashboard.html) | Self-contained perspectives reporting dashboard (`Token save`, `Accuracy`, `Independence` [with `Token use` / `Accuracy` single-page toggle], `Data & methods`; `14` scoring-set rows with `(n = N)` labels, `n < 30` rows grayed out, no `All cases` summary row; open directly in any browser) | `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` |
+| [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html) | Builder-location copy of the reporting dashboard (byte-for-byte identical to `reporting/dashboard.html`) | `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` |
 | [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) | Canonical per-case accuracy & succeeded-run tokens CSV (`6,254` rows × `42` cols; `25,016` scoring slots; `0` unfinished; `0` prerequisites) | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` |
 | [`studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv) | Canonical Turn-0 Step-0 pre-payload companion CSV (`6,254` rows × `16` cols; `bills × P(0,0)`) | `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6` |
 | [`studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv) | Canonical per-case token component split CSV (`6,254` rows × `40` cols; `Input`, `Reasoning`, `Sole output`, `Consolidated output`, `Total`) | `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db` |
@@ -82,7 +82,7 @@ python3 reporting/reproduce_and_verify.py --reproduce-scratch
   - `per_case_accuracy_tokens.csv`: `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f`
   - `per_case_step0_pre_payload_tokens.csv`: `0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6`
   - `per_case_token_components.csv`: `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db`
-  - `dashboard.html`: `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7`
+  - `dashboard.html`: `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38`
 
 To view the dashboard, open `reporting/dashboard.html` directly in any web browser (no server or network access required).
 
@@ -215,7 +215,7 @@ sha256sum /tmp/tc-reporting-repro/dashboard.html reporting/dashboard.html
 
 **Expected output (identical on both paths):**
 - `unique_prng_seeds=766`
-- `dashboard.html`: `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7`
+- `dashboard.html`: `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38`
 
 ### Step 6: Clean Up Scratch Reproduction Folder
 
@@ -234,9 +234,10 @@ Run from the repository root:
 python3 studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py --verify-rerun
 
 # 2. Independent number, #packet, and headless-Chrome DOM audit of reporting/dashboard.html
-#    (12 table states, 3,584 rendered cells, 65 heading tooltips, 12 hover popovers, 9 collapsible sections,
+#    (24 table states, 5,880 rendered cells, 121 heading tooltips, 21 hover popovers, 16 collapsible sections,
 #    set n labels & n < 30 graying on live_parallel/live_relevance/live_parallel_multiple,
-#    absence of All cases summary row / Overview / Independence, 25,016 bill-bound slots, 80 B=100,000 MC checks):
+#    Independence Token use / Accuracy toggle exclusivity, absence of All cases summary row / Overview / S vs X,
+#    25,016 bill-bound slots, 80 output + 18 independence fresh-seed B=100,000 MC checks):
 python3 reporting/audit_dashboard_perspectives.py
 
 # 3. Companion raw-bill component & headless-Chrome DOM verifier:
@@ -248,4 +249,4 @@ PYTHONPATH=src python3 -m tool_compression inspect-suffix
 PYTHONPATH=src python3 -m tool_compression groups
 ```
 
-**Expected outputs:** Exit code `0` on every command, `mismatch_count: 0`, `header_overlaps: 0`, `official_settlement: false`, and unchanged SHA-256 digests across `reporting/dashboard.html` (`ed53d4d1…`) and all three canonical CSVs (`90cb5c30…`, `0ab8961c…`, `ba5d3fc2…`).
+**Expected outputs:** Exit code `0` on every command, `mismatch_count: 0`, `header_overlaps: 0`, `official_settlement: false`, and unchanged SHA-256 digests across `reporting/dashboard.html` (`485d0050…`) and all three canonical CSVs (`90cb5c30…`, `0ab8961c…`, `ba5d3fc2…`).

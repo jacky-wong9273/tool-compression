@@ -1,7 +1,7 @@
 # Research Documentation — Controlled Tool-Description Compression Study (14-Set BFCL v4 Thinking-On & Thinking-Off)
 
 - **Settlement Status:** `official_settlement: false` (cleaned reporting package; **not** official settlement under Evaluation Protocol v1.1 and **not** a READY claim)
-- **Reporting Dashboard:** [`reporting/dashboard.html`](dashboard.html) (`SHA-256: ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7`)
+- **Reporting Dashboard:** [`reporting/dashboard.html`](dashboard.html) (`SHA-256: 485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38`)
 - **Canonical Per-Case Data:**
   - [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) (`SHA-256: 90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f`)
   - [`studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv) (`SHA-256: 0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6`)
@@ -44,8 +44,8 @@ The benchmark catalog contains **14 scoring sets** totaling **3,127 scoring case
 | **Multi-turn** | 9. `multi_turn_miss_func` | `200` | `200 / 200` (`100%`) | `0 / 200` (`0.0%`) | Masked diagonal `NA` |
 | **Multi-turn** | 10. `multi_turn_miss_param` | `200` | `200 / 200` (`100%`) | `0 / 200` (`0.0%`) | Masked diagonal `NA` |
 | **Multi-turn** | 11. `multi_turn_long_context` | `200` | `200 / 200` (`100%`) | `0 / 200` (`0.0%`) | Masked diagonal `NA` |
-| **Agentic memory** | 12. `memory_kv` | `155` | `155 / 155` (`100%`) | **`155 / 155` (`100%`)** | **Numeric (`Token save`, `Accuracy`)** |
-| **Agentic memory** | 13. `memory_vector` | `155` | `155 / 155` (`100%`) | **`155 / 155` (`100%`)** | **Numeric (`Token save`, `Accuracy`)** |
+| **Agentic memory** | 12. `memory_kv` | `155` | `155 / 155` (`100%`) | **`155 / 155` (`100%`)** | **Numeric (`Token save`, `Accuracy`, `Independence`)** |
+| **Agentic memory** | 13. `memory_vector` | `155` | `155 / 155` (`100%`) | **`155 / 155` (`100%`)** | **Numeric (`Token save`, `Accuracy`, `Independence`)** |
 | **Agentic memory** | 14. `memory_rec_sum` | `155` | `155 / 155` (`100%`) | `0 / 155` (`0.0%`) | Masked diagonal `NA` |
 | **Total Cohort** | **All 14 scoring sets** | **`3,127` / mode** | **`3,127 / 3,127` (`100%`)** | **`338 / 3,127` (`10.8%`)** | **`2` full-X sets numeric; `12` sets `NA`** |
 
@@ -90,8 +90,11 @@ The benchmark catalog contains **14 scoring sets** totaling **3,127 scoring case
        - One two-tailed paired within-case sign-flip p-value per set for each output component (`|new_U − new_A| ≥ |ΣU − ΣA|` using the same sign-flip machinery and SHA-256 seeds extended to two sides, decision level $p = 0.05$; full table in [`DASHBOARD_PERSPECTIVES_AUDIT.md`](DASHBOARD_PERSPECTIVES_AUDIT.md)).
        - **Zero-control-sum `NA` rule:** On `thinking-off` `Reasoning`, $\sum \text{reasoning}_U = 0$ on every set; all `thinking-off` `Reasoning` test cells are marked `NA` with zero invented p-values.
      - See [`INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md) for the review of set-level input-save patterns (`memory_rec_sum`, `live_parallel`, and `memory_vector`).
-3. **Retained Non-Displayed Packet Records (`Total tokens`, `Pre-payload`, `Independence`, and `S vs X`):**
-   - Both result dashboards display only the `14` scoring-set rows (no `All cases` summary row), with each set's scoring-case count shown beside the set name (e.g., `live_parallel (n = 2)`) and sets with `n < 30` (`live_parallel`, `live_parallel_multiple`, `live_relevance`) styled in a readable grayed-out row appearance. `Overview`, `Exploratory analysis → Independence`, `S vs X`, and separate `Total tokens` test blocks are not shown in dashboard navigation or views; their underlying records remain preserved in `#packet` and the derived statistical tables in `raw-data/`.
+3. **Four-Arm Multiplicative Independence (`Results → Independence`, `SX = S × X`):**
+   - **Single-page view toggle:** Shows either **`Token use`** (formatted like `Token save`: raw succeeded-run sums for `U, S, X, SX` and two-sided independence p-values on `Input` and grouped `Output` — `Reasoning`, `Out excl. reas.`, `Cons. out`, without a displayed Total-token test block) or **`Accuracy`** (formatted like `Accuracy`: raw accuracy for `U, S, X, SX` with multiplicative `Predicted SX` and two-sided independence p-value), one view at a time (never side by side).
+   - **Hypotheses:** $H_0: (M_{SX}/M_U) = (M_S/M_U) \times (M_X/M_U)$ (equivalently $M_{SX} \cdot M_U = M_S \cdot M_X$); $H_1: (M_{SX}/M_U) \ne (M_S/M_U) \times (M_X/M_U)$ (equivalently $M_{SX} \cdot M_U \ne M_S \cdot M_X$), tested via two-sided paired 4-arm case bootstrap ($B = 10{,}000$, exact integer cross-products, `SEED = 20261204`) at decision level $p = 0.05$ (`NA` outside `memory_kv` and `memory_vector` and on `thinking-off` `Reasoning` where arm sums are `0`).
+4. **Retained Non-Displayed Packet Records (`Total tokens`, `Pre-payload`, and `S vs X`):**
+   - All three result views (`Token save`, `Accuracy`, `Independence`) display strictly the `14` scoring-set rows (no `All cases` summary row), with each set's scoring-case count shown beside the set name (e.g., `live_parallel (n = 2)`) and sets with `n < 30` (`live_parallel`, `live_parallel_multiple`, `live_relevance`) styled in a readable grayed-out row appearance. `Overview`, `S vs X`, and separate `Total tokens` test blocks are not shown in dashboard navigation or views; their underlying records remain preserved in `#packet` and the derived statistical tables in `raw-data/`.
 
 ---
 
@@ -132,10 +135,10 @@ In both modes, `Sum Sole Output + Sum Reasoning == Sum Consolidated Output` and 
    - `thinking-on | memory_vector`: `X` accuracy `83.9%` ($p = 0.210$), total token save `+30.3%` (`+4.0k`/case, `@ p=0.05 = -14.6%`, $p = 0.269$); `SX` accuracy `84.5%` ($p = 0.169$), total token save `+22.5%` (`+3.0k`/case, `@ p=0.05 = -26.1%`, $p = 0.383$).
    - `thinking-off | memory_kv`: `X` accuracy `52.9%` vs `U` `45.2%` ($p = 0.081$), total token save `-42.5%` (`-2.4k`/case, $p = 1.000$); `SX` accuracy `52.3%` ($p = 0.126$), total token save `-7.6%` (`-429`/case, $p = 0.925$).
    - `thinking-off | memory_vector`: `X` accuracy `49.7%` ($p = 1.000$), total token save `-11.8%` (`-487`/case, $p = 0.980$); `SX` accuracy `52.9%` ($p = 0.542$), total token save **`+19.8%` (`+815`/case, `@ p=0.05 = +13.6%`, $p < 0.0001$)**.
-2. **4-Arm Multiplicative `Independence` ($H_0: \text{S} \times \text{X} = \text{SX}$, gate $p = 0.05$):**
-   - **Accuracy:** Retained on all 4 cells (`on | memory_kv` $p = 0.435$, `on | memory_vector` $p = 0.702$, `off | memory_kv` $p = 0.053$, `off | memory_vector` $p = 0.517$).
-   - **Total tokens:** Retained on `on | memory_kv` ($p = 0.629$), `on | memory_vector` ($p = 0.057$), and `off | memory_kv` ($p = 0.192$); rejected narrowly on `off | memory_vector` ($p = 0.046$, observed `SX` save `+19.8%` vs. multiplicative prediction `+6.6%`; `Input`-only independence is $p = 0.053$, sitting within Monte Carlo SE `~0.0032` of `0.05`).
-   - **Token components:** Retained across all defined component cells (`14 / 14` defined cells have $p \ge 0.051$; `2` `thinking-off` `Reasoning` cells are `NA`).
+2. **4-Arm Multiplicative `Independence` ($H_0: (M_{SX}/M_U) = (M_S/M_U)\cdot(M_X/M_U) \iff M_{SX}\cdot M_U = M_S\cdot M_X$, two-sided, gate $p = 0.05$):**
+   - **Accuracy (`Results → Independence → Accuracy`):** Retained on all 4 cells (`on | memory_kv` $p = 0.704$ [observed `78.1%` vs predicted `76.0%`], `on | memory_vector` $p = 0.666$ [`84.5%` vs `82.5%`], `off | memory_kv` $p = 0.053$ [`52.3%` vs `40.8%`], `off | memory_vector` $p = 0.481$ [`52.9%` vs `58.1%`]; see [`INDEPENDENCE_PAGE_AUDIT.md`](INDEPENDENCE_PAGE_AUDIT.md) §2.2 for exact-integer tie reconciliation vs `raw-data/independence_accuracy.csv`).
+   - **Token components (`Results → Independence → Token use`):** Retained across all `14 / 14` defined component cells (`on | memory_kv`: Input `0.651`, Reasoning `0.516`, Out excl. reas. `0.361`, Cons. out `0.379`; `on | memory_vector`: Input `0.051`, Reasoning `0.071`, Out excl. reas. `0.606`, Cons. out `0.401`; `off | memory_kv`: Input `0.176`, Reasoning `NA`, Out excl. reas. `0.937`, Cons. out `0.937`; `off | memory_vector`: Input `0.053`, Reasoning `NA`, Out excl. reas. `0.090`, Cons. out `0.090`).
+   - **Total tokens (retained non-displayed in `#packet` & `raw-data/independence_tokens.csv`):** Retained on `on | memory_kv` ($p = 0.629$), `on | memory_vector` ($p = 0.057$), and `off | memory_kv` ($p = 0.192$); rejected narrowly on `off | memory_vector` ($p = 0.046$, observed `SX` save `+19.8%` vs. multiplicative prediction `+7.2%`; `Input`-only independence is $p = 0.053$, sitting within Monte Carlo SE `~0.0032` of `0.05`).
 3. **Direct `S vs X` (`S` compared against `X`):**
    - **Accuracy:** No significant difference on `on | memory_kv` (`74.2%` vs `79.4%`, $p = 0.256$), `on | memory_vector` (`78.1%` vs `83.9%`, $p = 0.150$), or `off | memory_vector` (`58.1%` vs `49.7%`, $p = 0.080$); `X` exceeds `S` on `off | memory_kv` (`34.8%` vs `52.9%`, McNemar $p = 0.0005$).
    - **Total tokens:** `S` saves significantly over `X` on `on | memory_kv` (`+14.9%`, `+1.8k`/case, `@ p=0.05 = +5.9%`, $p = 0.004$), `off | memory_kv` (`+41.3%`, `+3.3k`/case, `@ p=0.05 = +33.6%`, $p < 0.0001$), and `off | memory_vector` (`+25.7%`, `+1.2k`/case, `@ p=0.05 = +19.2%`, $p < 0.0001$), while `on | memory_vector` is non-significant (`+14.1%`, `+1.3k`/case, `@ p=0.05 = -3.7%`, $p = 0.100$).

@@ -12,8 +12,8 @@ All reporting results count **succeeded-run tokens only** (exact integer provide
 
 ### Dashboard
 
-- **Reporting dashboard (`Token save` & `Accuracy` perspectives, self-contained HTML):** [`reporting/dashboard.html`](reporting/dashboard.html)
-  - SHA-256: `ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7` (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))
+- **Reporting dashboard (`Token save`, `Accuracy` & `Independence` perspectives, self-contained HTML):** [`reporting/dashboard.html`](reporting/dashboard.html)
+  - SHA-256: `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))
   - Open directly in any browser (no local web server or network access needed).
 
 ### Documentation (Three Kinds)
@@ -23,7 +23,8 @@ All reporting results count **succeeded-run tokens only** (exact integer provide
 3. **How-to documentation** (100% offline commands and file paths to verify and reproduce the cleaned CSVs, statistical tables, and reporting dashboard with zero paid calls): [`reporting/HOW_TO_REPRODUCE.md`](reporting/HOW_TO_REPRODUCE.md)
 
 Supporting audit & cleanup records:
-- Independent dashboard perspectives & two-sided output test audit (`0` mismatches across `3,584` rendered cells, `12` DOM states, `2,884` packet checks, `65` heading tooltips, `9` collapsible sections, set `n` labels & `n < 30` graying, and absence of `Overview`, `Independence`, and `All cases` summary rows): [`reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`](reporting/DASHBOARD_PERSPECTIVES_AUDIT.md)
+- Independence dashboard page restoration & independent audit (`0` mismatches across `24` DOM states, `5,880` rendered cells, `16` collapsible sections, `21` hover popovers, `121` heading tooltips, `2,920` unrounded `#packet` checks, `18` fresh-seed `B=100,000` independence MC checks, and `0` drift on `Token save` / `Accuracy` vs. `c3af391`): [`reporting/INDEPENDENCE_PAGE_AUDIT.md`](reporting/INDEPENDENCE_PAGE_AUDIT.md)
+- Independent dashboard perspectives & two-sided output test audit (`Token save` & `Accuracy` perspectives, heading tooltips, collapsible sections, and two-sided output sign-flip p-values): [`reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`](reporting/DASHBOARD_PERSPECTIVES_AUDIT.md)
 - Set `n` labels & small-`n` graying audit (confirms `set_name (n = N)` labels on all `14` scoring sets, readable graying on sets with `n < 30`, continued absence of the `All cases` summary row, and `0` drift across all `3,584` scored cells vs. `f38082d`): [`reporting/SET_N_LABELS_AUDIT.md`](reporting/SET_N_LABELS_AUDIT.md)
 - Summary-row removal audit (confirms removal of the `All cases` summary row from both `Token save` and `Accuracy` and `0` drift across all `14` scoring-set rows vs. `0bfacec`): [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](reporting/SUMMARY_ROW_REMOVAL_AUDIT.md)
 - Study limitations (`live_parallel` `n = 2` small-sample sign-flip limitation) & input token-save explanation hypotheses (`memory_rec_sum` and `memory_vector` hypotheses for limitations/future work, not procedural flaws or proven causes): [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md) (and [`reporting/RESEARCH_DOCUMENTATION.md`](reporting/RESEARCH_DOCUMENTATION.md) §6)

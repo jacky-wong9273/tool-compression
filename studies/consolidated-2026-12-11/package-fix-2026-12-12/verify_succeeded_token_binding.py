@@ -19,7 +19,7 @@ Runs two verification layers:
        recovered CSV SHA 90cb5c30..., Step-0 CSV SHA 0ab8961c..., retry-score eval-out
        BFCL score/result SHAs, all 9 stat_tests.py CSV SHAs, dashboard_data.json SHA,
        all 4 known multi-session scoring slot totals, 888 excluded prerequisite slots,
-       and reporting dashboard.html SHA ed53d4d1...
+       and reporting dashboard.html SHA 485d0050...
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ CANONICAL_MANIFEST = RAW_DATA_DIR / "packet_manifest.json"
 EXPECTED_CLEANED_CSV_SHA256 = "90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f"
 EXPECTED_STEP0_CSV_SHA256 = "0ab8961ca9931fe763024af05fae6f22620efe4cfc7807070d26958d2f9d49a6"
 EXPECTED_COMP_CSV_SHA256 = "ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db"
-EXPECTED_DASHBOARD_SHA256 = "ed53d4d163abadc8247256c03a517482a3e4ed5bda1a71197af14374bf89b2f7"
+EXPECTED_DASHBOARD_SHA256 = "485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38"
 MIXED_DELIVERED_CSV_SHA256 = "ab43ea208a0a78289936715a759e57ccde0b20971446c3344f2992ac186def2b"
 
 EXPECTED_EVAL_OUT_SHAS = {
