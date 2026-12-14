@@ -1,0 +1,607 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=0.72in,top=0.75in,bottom=0.8in]{geometry}
+\usepackage{mathptmx}
+\renewcommand{\ttdefault}{txtt}
+\usepackage{microtype}
+\emergencystretch=1.6em
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{threeparttable}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hyphens]{url}
+\usepackage[hidelinks,bookmarksnumbered=true]{hyperref}
+\urlstyle{same}
+
+% Palette aligned with the study reporting dashboard
+\definecolor{sigbg}{HTML}{E7F0E9}
+\definecolor{sigfg}{HTML}{235330}
+\definecolor{smallnbg}{HTML}{F0EFEA}
+\definecolor{smallnfg}{HTML}{66635C}
+\definecolor{smallnsigbg}{HTML}{E3E7E3}
+\definecolor{smallnsigfg}{HTML}{4E6353}
+\definecolor{nabg}{HTML}{EAE8E2}
+\definecolor{nafg}{HTML}{7A766E}
+\definecolor{outbg}{HTML}{F5F8FB}
+\definecolor{bndbg}{HTML}{F7F5EE}
+\definecolor{accentblue}{HTML}{2D4A66}
+\definecolor{accentorange}{HTML}{B85D19}
+
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+\setlist[itemize]{topsep=3pt,itemsep=2pt,parsep=0pt,leftmargin=1.4em}
+\setlist[enumerate]{topsep=3pt,itemsep=2pt,parsep=0pt,leftmargin=1.5em}
+
+% Compact formatting helpers for tables
+\newcommand{\sig}[1]{\cellcolor{sigbg}\textbf{\textcolor{sigfg}{#1}}}
+\newcommand{\smallsig}[1]{\cellcolor{smallnsigbg}\textbf{\textcolor{smallnsigfg}{#1}}}
+\newcommand{\nacell}{\cellcolor{nabg}\textcolor{nafg}{NA}}
+\newcommand{\smallna}{\cellcolor{nabg}\textcolor{smallnfg}{NA}}
+\newcommand{\smtxt}[1]{\textcolor{smallnfg}{#1}}
+\newcommand{\setn}[1]{\textcolor{nafg}{\scriptsize\,(n=#1)}}
+\newcommand{\smsetn}[1]{\textcolor{smallnfg}{\scriptsize\,(n=#1)}}
+
+\title{\vspace{-0.6em}\textbf{A Controlled Study of Tool-Description Compression\\for Native Function Calling}}
+\author{Jacky Wong\\
+\small UID: 3035687479 $\cdot$ \href{mailto:obwong.jacky@connect.hku.hk}{obwong.jacky@connect.hku.hk}\\
+\small The University of Hong Kong}
+\date{\small 14 December 2026}
+
+\begin{document}
+\maketitle
+
+\phantomsection
+\pdfbookmark[1]{Abstract}{sec:abstract}
+\begin{abstract}
+\noindent Native function-calling agents transmit structured tool schemas and natural-language descriptions on every model invocation, creating substantial prompt-token overhead across multi-tool, multi-turn, and stateful agentic workflows while requiring high call accuracy. This study evaluates two deterministic, query-agnostic, CPU-only interventions restricted to allowlisted tool-description strings against unmodified control schemas (\texttt{U}): single-tool description compression (\texttt{S}), lexical-neighbour disambiguating contrast cues (\texttt{X}), and their sequential composition (\texttt{SX}). Experiments are conducted across 14 multi-tool scoring sets ($3{,}127$ scoring cases per mode; $25{,}016$ finished arm-case evaluations) from the Berkeley Function Calling Leaderboard (BFCL~v4) on \texttt{DeepSeek-V4.1-Flash-1017} (\texttt{deepseek-flash}) under both \texttt{thinking-on} and \texttt{thinking-off} regimes, counting exact succeeded-run provider tokens under strict same-ground pairing. Single-tool compression (\texttt{S vs U}) achieves statistically significant one-tailed input-token savings ($p < 0.05$) on $11/14$ sets in \texttt{thinking-on} and $12/14$ sets in \texttt{thinking-off}---including $+13.6\%$ to $+23.7\%$ input savings on multi-turn suites ($+10.1\text{k}$ to $+22.0\text{k}$ input tokens saved per case)---while leaving output-token components unchanged ($p \ge 0.05$ on $42/42$ \texttt{thinking-on} and $13/14$ \texttt{thinking-off} output tests) and preserving task accuracy across $14/14$ sets in \texttt{thinking-on} and $13/14$ sets in \texttt{thinking-off} (sole exception: \texttt{memory\_kv} in \texttt{thinking-off}, two-tailed McNemar $p = 0.029$). Contrast cues (\texttt{X vs U}), evaluated numerically on the two sets with $100\%$ trigger applicability (\texttt{memory\_kv} and \texttt{memory\_vector}, $n = 155$ each), show directional accuracy gains of $+1.9$ to $+7.7$ percentage points in three of four cells without reaching statistical significance ($p \ge 0.081$). Two-sided four-arm multiplicative independence tests ($H_0: M_{SX}\cdot M_U = M_S\cdot M_X$, decision level $p = 0.05$) retain independence across all four accuracy cells and all 14 defined token-component cells.
+\end{abstract}
+
+\section{Introduction and Motivations}
+
+Large language model (LLM) agents depend on external tools to retrieve live information, query databases, manipulate application state, and maintain persistent memory across interactions \cite{bfclrepo}. In native function-calling interfaces, tool invocation is the bridge between model reasoning and real-world action: selecting the wrong function, omitting a required argument, or invoking a tool when abstention is warranted directly causes downstream task failure. Reliable tool-call accuracy is therefore essential to practical agent deployment.
+
+At the same time, native function calling incurs substantial token overhead. Every API request serializes the entire active tool catalogue---function names, structured JSON parameter schemas, and explanatory prose descriptions---into the input context. When an agent operates over rich multi-tool suites ($12$--$28$ candidate functions) or executes multi-turn and multi-step trajectories, those tool definitions are repeatedly transmitted and billed at every conversational turn and intermediate tool-execution step. Shortening verbose descriptions offers an immediate lever to reduce input token consumption, yet prose descriptions frequently encode operational constraints, units, formatting conventions, negations, or subtle behavioural boundaries absent from parameter names and JSON types alone. Removing constraint-bearing prose risks degrading call accuracy, whereas retaining repetitive suite preambles and boilerplate wastes input capacity on every step. Balancing token reduction against tool-call accuracy is thus a central systems challenge.
+
+Existing prompt- and documentation-compression approaches span learned token pruning such as LLMLingua \cite{llmlingua}, model-generated documentation rewriting or summarization such as EasyTool \cite{easytool} and Xu et al.\ \cite{xu}, and alternative schema compilations such as TSCG (whose native \texttt{compressDescriptions} interface is distinct from its non-native schema formats) \cite{tscgcode,tscgpaper}. Model-based compressors introduce extra inference latency, cost, and potential nondeterminism, while non-native wire formats alter the structured contract presented to the provider. Motivated by these constraints, as well as classical retrieval principles linking term specificity and contrastive discrimination to candidate disambiguation \cite{specificity,mmr} and EasyTool's observation regarding inter-tool confusion \cite{easytool}, this study investigates strictly deterministic, stateless, query-agnostic, CPU-only transformations applied solely to allowlisted description strings:
+\begin{enumerate}
+    \item \textbf{Deterministic token reduction (\texttt{S}):} Compressing each tool's description independently by stripping redundant suite boilerplate, duplicate syntax hints, and non-constraint prose while protecting operational restrictions, units, conditions, and literals.
+    \item \textbf{Deterministic accuracy enhancement (\texttt{X}):} Appending at most one concise disambiguating contrast cue when lexically overlapping neighbour tools coexist in the same catalogue, alongside evaluating whether single-tool compression and contrast cues compose independently (\texttt{SX}).
+\end{enumerate}
+
+\section{Objectives and Success Metrics}
+
+The primary objectives of this study are: (i)~to test whether deterministic single-tool description compression (\texttt{S}) yields statistically significant input-token savings without harming tool-call accuracy or inflating output/reasoning tokens relative to unmodified control schemas (\texttt{U}); (ii)~to test whether deterministic lexical-neighbour contrast cues (\texttt{X}) improve tool-call accuracy on disambiguation-intensive tool suites; and (iii)~to test whether combining both edits (\texttt{SX}) satisfies four-arm multiplicative independence ($\texttt{SX} = \texttt{S} \times \texttt{X}$) across token components and accuracy under both reasoning-enabled (\texttt{thinking-on}) and reasoning-disabled (\texttt{thinking-off}) inference. Alongside per-set significance testing, input-token savings are evaluated against $0\%$, $10\%$, $15\%$, and $20\%$ thresholds (connecting directly to the proposal's $10\%$ provider input-token reduction benchmark).
+
+All reported metrics and statistical tests follow five locked measurement and presentation rules:
+\begin{enumerate}
+    \item \textbf{Exact tokens used, never financial cost or cache-discounted tokens:} Token metrics count exact integer provider-reported tokens (\texttt{prompt\_tokens}, \texttt{reasoning\_tokens}, and \texttt{output\_tokens}). USD spend and prefix-cache hit discounts (\texttt{prompt\_cache\_hit\_tokens}) are excluded because provider pricing assigns $50\times$ higher rates to cache misses than cache hits and $2\times$ higher rates during peak hours, which would confound intrinsic schema-token reductions with execution-order cache warming and time-of-day effects.
+    \item \textbf{Succeeded-run token accounting only:} Each scored $(\text{thinking\_mode}, \text{case\_id}, \text{arm})$ slot counts exclusively the single succeeded session whose step-by-step $(\texttt{prompt\_tokens}, \texttt{output\_tokens})$ sequence matches the scored BFCL output record. Interrupted or retried earlier attempts are evaluation procedure rather than study outcomes and are excluded from all results; non-scoring agentic-memory setup trajectories (\texttt{*\_prereq\_*}) are likewise excluded.
+    \item \textbf{Four-component token decomposition without double counting:} For each succeeded slot, token usage is partitioned into:
+    \begin{equation}
+    \begin{aligned}
+        \text{Input} &= \texttt{prompt\_tokens}, &\quad
+        \text{Reasoning} &= \texttt{reasoning\_tokens}, \\
+        \text{Out (excl.\ reas.)} &= \texttt{output\_tokens} - \texttt{reasoning\_tokens}, &\quad
+        \text{Cons.\ out} &= \texttt{output\_tokens},
+    \end{aligned}
+    \end{equation}
+    where $\text{Cons.\ out} = \text{Out (excl.\ reas.)} + \text{Reasoning}$ because provider \texttt{output\_tokens} already bills \texttt{reasoning\_tokens}. In \texttt{thinking-off}, reasoning is disabled and verified equal to $0$ across all slots, so $\text{Out (excl.\ reas.)} = \text{Cons.\ out}$.
+    \item \textbf{Per-set evaluation without an \texttt{All cases} summary row:} Results are evaluated strictly per benchmark set across the 14 sets. No pooled or $n$-weighted \texttt{All cases} summary row is included, as weighting by raw case count $n$ lacks representative significance and disregards large structural differences in turn depth, retrieval payload volume, and task complexity across single-turn, multi-turn, and agentic-memory benchmarks. Sets with $n < 30$ (\texttt{live\_parallel} $n=2$, \texttt{live\_relevance} $n=11$, and \texttt{live\_parallel\_multiple} $n=24$) are retained with explicit $(n = N)$ labels and muted styling, treating small $n$ as a sample-size limitation.
+    \item \textbf{Same-ground pairing and hypothesis tests (decision level $p = 0.05$, pairwise vs.\ control \texttt{U} only):} Every hypothesis test compares the exact same ordered \texttt{case\_id} vector on all compared arms, strictly within the same thinking mode, under the same pairing rule (\texttt{both\_finished}, which coincides identically with \texttt{all\_ids} because $0$ unfinished scoring slots exist across all $25{,}016$ slots). Pairwise comparisons are strictly against control \texttt{U} (\texttt{S vs U}, \texttt{X vs U}, \texttt{SX vs U}):
+    \begin{itemize}
+        \item \emph{Input token save (one-tailed; $H_0$: no token save, $H_1$: token save):} Using cohort ratio $\widehat{\text{Save}}_{A\text{ vs }U} = 1 - \sum_{i=1}^n \text{Input}_{A,i} / \sum_{i=1}^n \text{Input}_{U,i}$ for $A \in \{\texttt{S}, \texttt{X}, \texttt{SX}\}$, the \texttt{0\%} test computes a one-tailed paired within-case sign-flip permutation $p$-value for $H_1: \text{Save} > 0\%$ (exact $2^n$ enumeration for $n \le 16$; $B = 10{,}000$ Monte Carlo draws with Phipson--Smyth correction for $n > 16$). The \texttt{10\%}, \texttt{15\%}, and \texttt{20\%} columns compute one-tailed paired case-bootstrap $p$-values ($B = 10{,}000$) for $H_1: \text{Save} > \tau$, accompanied by the one-tailed $95\%$ lower case-bootstrap confidence bound (\texttt{@ p=0.05}, 5th bootstrap percentile).
+        \item \emph{Output token use (two-tailed; $H_0$: token use is the same, $H_1$: token use is not the same):} Each output component (\texttt{Reasoning}, \texttt{Out excl.\ reas.}, \texttt{Cons.\ out}) is tested via a two-tailed paired within-case sign-flip permutation test ($|\text{new\_U} - \text{new\_A}| \ge |\sum C_U - \sum C_A|$), marked \texttt{NA} when the control sum is zero (\texttt{thinking-off} \texttt{Reasoning}).
+        \item \emph{Accuracy vs.\ control (two-tailed; $H_0$: no difference in accuracy, $H_1$: difference in accuracy):} Official BFCL AST and state-based correctness vectors \cite{bfcladapter,bfclast,bfclrunner} are compared via the two-tailed exact binomial McNemar test on discordant pairs $(b, c)$: $p = \min\big(1,\, 2\sum_{k=0}^{\min(b,c)} \binom{b+c}{k} 2^{-(b+c)}\big)$ for $b+c > 0$, and $1.0$ when $b+c = 0$.
+        \item \emph{Four-arm multiplicative independence (two-tailed; decision level $p = 0.05$):} For metric sum or correct-case count $M_a$ on arm $a \in \{\texttt{U}, \texttt{S}, \texttt{X}, \texttt{SX}\}$ across identical four-arm paired cases,
+        \begin{equation}
+            H_0:\; \frac{M_{SX}}{M_U} = \frac{M_S}{M_U}\cdot\frac{M_X}{M_U}
+            \;\Longleftrightarrow\; M_{SX}\cdot M_U = M_S\cdot M_X,
+            \qquad
+            H_1:\; M_{SX}\cdot M_U \ne M_S\cdot M_X,
+        \end{equation}
+        tested via two-sided paired four-arm case bootstrap ($B = 10{,}000$, exact integer cross-products retaining ties in both tails, collision-free length-prefixed SHA-256 PRNG streams with $\texttt{SEED} = 20261204$).
+    \end{itemize}
+\end{enumerate}
+
+\section{Methodology}
+
+\subsection{Experimental Arms: \texttt{S}, \texttt{X}, and \texttt{SX} Against Control \texttt{U}}
+
+Every condition begins after the pinned BFCL OpenAI Chat Completions schema conversion \cite{bfcladapter} and enforces a strict native description-only boundary: candidate tool count and ordering, function and parameter names, JSON types, \texttt{format} flags, \texttt{enum} lists, \texttt{required} arrays, default objects, and user/system messages remain bit-for-bit immutable, restricting edits to allowlisted function and parameter \texttt{description} strings. While an initial label-blind Week-1 characterization explored per-field $r = 0.75$ extractive selectors, $77\%$ of single-turn fields consisted of a single sentence span and lexical protection floors retained $94.3\%$ of description tokens, causing intra-tool extraction and neighbour-weighted ranking to collapse to identical requests. To cleanly separate intra-tool compression from cross-tool disambiguation across the full multi-tool benchmark, the study employs a $2 \times 2$ factorial design comprising three deterministic editors against control \texttt{U}:
+\begin{itemize}
+    \item \textbf{\texttt{U} (Control):} Unmodified converted BFCL~v4 tool schemas.
+    \item \textbf{\texttt{S} (Single-Tool Editor, \texttt{s-rules-2026-11-27}):} Compresses each tool independently, one tool at a time, with zero cross-tool inputs. \texttt{S} removes repetitive multi-tool suite preambles and membership labels (e.g., \emph{``This tool belongs to\dots''}), deduplicates repeated language/type boilerplate (e.g., duplicate \emph{``Note that the provided function is in Python 3 syntax.''} suffixes and redundant prose restating structured JSON defaults), and preserves operational constraints, units, negations, conditions, and literals. Across the study, \texttt{S} modifies tool descriptions on $100\%$ of scoring cases ($3{,}127 / 3{,}127$), reducing description character length by $8.4\%$--$17.6\%$ on single-turn sets and $46.6\%$--$59.1\%$ on multi-turn and agentic-memory suites.
+    \item \textbf{\texttt{X} (Contrast-Cue Editor, \texttt{x-rules-2026-11-27}):} Leaves original descriptions unedited except for appending at most one short disambiguating contrast sentence when a lexical-neighbour overlap trigger detects competing sibling tools in the catalogue (for example, appending \emph{``For the most similar entries, use archival\_memory\_retrieve.''} to \texttt{archival\_memory\_retrieve\_all} and the analogous cue to \texttt{core\_memory\_retrieve\_all}).
+    \item \textbf{\texttt{SX} (Combined Editor, \texttt{S} then \texttt{X}):} Applies single-tool compression \texttt{S} first, then appends the exact same contrast cue \texttt{X}, isolating whether compression and disambiguation act independently.
+\end{itemize}
+To prevent prefix-cache or temporal ordering bias across arms, execution rotates arm order deterministically by case index $i$ ($\texttt{ARMS}[i \bmod 4:] + \texttt{ARMS}[:i \bmod 4]$) at fixed temperature $0.001$ under a bounded transport retry policy ($20\,\text{s}$ initial deadline, $60\,\text{s}$ retry). All $25{,}016$ arm-case scoring slots ($3{,}127 \text{ cases} \times 4 \text{ arms} \times 2 \text{ modes}$) completed with zero unfinished slots.
+
+\subsection{BFCL~v4 Selected Scoring Sets and Selection Rationale}
+
+From the BFCL~v4 benchmark \cite{bfclrepo,bfclmapping}, 14 scoring sets totaling $3{,}127$ scoring cases per thinking mode were selected across four interaction groups (Table~\ref{tab:sets}): single-turn non-live (\texttt{multiple}, \texttt{parallel\_multiple}), single-turn live (\texttt{live\_multiple}, \texttt{live\_parallel}, \texttt{live\_parallel\_multiple}, \texttt{live\_irrelevance}, \texttt{live\_relevance}), multi-turn (\texttt{multi\_turn\_base}, \texttt{multi\_turn\_miss\_func}, \texttt{multi\_turn\_miss\_param}, \texttt{multi\_turn\_long\_context}), and stateful agentic memory (\texttt{memory\_kv}, \texttt{memory\_vector}, \texttt{memory\_rec\_sum}). For the three agentic-memory sets, $111$ non-scoring prerequisite trajectories (\texttt{*\_prereq\_*}) populate persistent memory stores prior to evaluation and are excluded from scored tables and tests.
+
+\begin{table}[t!]
+\centering
+\begin{threeparttable}
+\caption{Selected BFCL~v4 Multi-Tool Scoring Sets and Structural Schema Properties ($3{,}127$ Cases per Mode)}
+\label{tab:sets}
+\scriptsize
+\setlength{\tabcolsep}{3.4pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular}{@{}llrrrrrrc@{}}
+\toprule
+ & & Tools/ & \texttt{S} & \texttt{X} Cue & Desc.\ Chars & Step-0 $\Delta P_0$ & Mean Bills \texttt{U}/\texttt{S} & \texttt{X}/\texttt{SX} \\
+Group & Set $(n)$ & Case & Edited & Present & $\texttt{U}\to\texttt{S}$ ($\Delta\%$) & (on / off) & (on $\cdot$ off) & View \\
+\midrule
+Single-turn & \texttt{multiple}\setn{200} & $2.79$ & $100\%$ & $4$ ($2.0\%$) & $746\to 618$ ($-17.2\%$) & $+28.4 / +28.4$ & $1.00/1.00 \cdot 1.00/1.00$ & NA \\
+(non-live) & \texttt{parallel\_multiple}\setn{200} & $2.60$ & $100\%$ & $3$ ($1.5\%$) & $659\to 543$ ($-17.6\%$) & $+25.8 / +25.8$ & $1.00/1.00 \cdot 1.00/1.00$ & NA \\
+\midrule
+Single-turn & \texttt{live\_multiple}\setn{1053} & $3.97$ & $100\%$ & $13$ ($1.2\%$) & $1{,}914\to 1{,}738$ ($-9.2\%$) & $+38.4 / +38.4$ & $1.00/1.00 \cdot 1.00/1.00$ & NA \\
+\rowcolor{smallnbg}\smtxt{(live)} & \smtxt{\texttt{live\_parallel}}\smsetn{2} & \smtxt{$2.00$} & \smtxt{$100\%$} & \smtxt{$0$ ($0.0\%$)} & \smtxt{$658\to 603$ ($-8.4\%$)} & \smtxt{$+12.0 / +12.0$} & \smtxt{$1.00/1.00 \cdot 1.00/1.00$} & \smtxt{NA} \\
+\rowcolor{smallnbg} & \smtxt{\texttt{live\_parallel\_multiple}}\smsetn{24} & \smtxt{$3.96$} & \smtxt{$100\%$} & \smtxt{$0$ ($0.0\%$)} & \smtxt{$1{,}819\to 1{,}638$ ($-9.9\%$)} & \smtxt{$+39.1 / +39.1$} & \smtxt{$1.00/1.00 \cdot 1.00/1.00$} & \smtxt{NA} \\
+ & \texttt{live\_irrelevance}\setn{372} & $4.19$ & $100\%$ & $8$ ($2.2\%$) & $1{,}945\to 1{,}755$ ($-9.8\%$) & $+42.2 / +42.2$ & $1.00/1.00 \cdot 1.00/1.00$ & NA \\
+\rowcolor{smallnbg} & \smtxt{\texttt{live\_relevance}}\smsetn{11} & \smtxt{$3.55$} & \smtxt{$100\%$} & \smtxt{$0$ ($0.0\%$)} & \smtxt{$1{,}737\to 1{,}584$ ($-8.8\%$)} & \smtxt{$+32.7 / +32.7$} & \smtxt{$1.00/1.00 \cdot 1.00/1.00$} & \smtxt{NA} \\
+\midrule
+Multi-turn & \texttt{multi\_turn\_base}\setn{200} & $27.75$ & $100\%$ & $0$ ($0.0\%$) & $9{,}663\to 4{,}149$ ($-57.1\%$) & $+1{,}086 / +1{,}086$ & $12.03/11.88 \cdot 10.38/10.43$ & NA \\
+ & \texttt{multi\_turn\_miss\_func}\setn{200} & $26.64$ & $100\%$ & $0$ ($0.0\%$) & $9{,}225\to 3{,}953$ ($-57.1\%$) & $+1{,}039 / +1{,}039$ & $15.19/15.04 \cdot 13.06/13.16$ & NA \\
+ & \texttt{multi\_turn\_miss\_param}\setn{200} & $27.75$ & $100\%$ & $0$ ($0.0\%$) & $9{,}663\to 4{,}149$ ($-57.1\%$) & $+1{,}086 / +1{,}086$ & $13.84/13.95 \cdot 12.12/12.31$ & NA \\
+ & \texttt{multi\_turn\_long\_context}\setn{200} & $27.75$ & $100\%$ & $0$ ($0.0\%$) & $9{,}663\to 4{,}149$ ($-57.1\%$) & $+1{,}086 / +1{,}086$ & $11.90/12.02 \cdot 10.43/10.51$ & NA \\
+\midrule
+Agentic & \texttt{memory\_kv}\setn{155} & $15.00$ & $100\%$ & $\mathbf{155}$ ($\mathbf{100\%}$) & $5{,}064\to 2{,}702$ ($-46.6\%$) & $+410 / +438$ & $3.19/3.13 \cdot 1.90/1.85$ & \textbf{Numeric} \\
+memory & \texttt{memory\_vector}\setn{155} & $12.00$ & $100\%$ & $\mathbf{155}$ ($\mathbf{100\%}$) & $3{,}141\to 1{,}286$ ($-59.1\%$) & $+352 / +379$ & $1.98/1.98 \cdot 1.50/1.50$ & \textbf{Numeric} \\
+ & \texttt{memory\_rec\_sum}\setn{155} & $5.00$ & $100\%$ & $0$ ($0.0\%$) & $1{,}382\to 704$ ($-49.1\%$) & $-173 / -610$ & $1.63/1.61 \cdot 1.08/1.21$ & NA \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]
+\scriptsize
+\item \emph{Notes:} Muted rows denote small-sample sets ($n < 30$). Step-0 $\Delta P_0 = P_{0,\texttt{U}} - P_{0,\texttt{S}}$ is the mean Turn-0 Step-0 prompt-token difference per case before any $\text{step} \ge 1$ tool-return payload enters \texttt{messages}; on \texttt{memory\_*} sets, Turn-0 Step-0 also contains arm-specific persistent memory snapshots written during non-scoring prerequisites.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+Three methodological criteria governed this selection:
+\begin{enumerate}
+    \item \textbf{Multi-tool candidate selection scope ($\texttt{len(tools)} > 1$):} Tool-selection disambiguation, neighbour contrast (\texttt{X}), and multi-tool schema overhead require at least two candidate tools in the prompt ($2.00$ to $27.75$ tools/case across the 14 sets). Single-tool BFCL categories (\texttt{simple\_python}, \texttt{simple\_java}, \texttt{simple\_javascript}, \texttt{parallel}, \texttt{irrelevance}, \texttt{live\_simple})---as well as $14$ of the $16$ prompts in \texttt{live\_parallel} that expose only a single function, leaving $n = 2$ multi-tool cases---have zero inter-tool competition.
+    \item \textbf{Controlled native JSON function calling without external search or prompt-format confounds:} Categories that perturb prompt serialization syntax rather than native tool schemas (\texttt{format\_sensitivity}) or depend on live external search-engine APIs (\texttt{web\_search}) were excluded to ensure deterministic, self-contained evaluation.
+    \item \textbf{Breadth across interaction regimes:} The selected sets span curated and user-contributed single-turn schemas, abstention and relevance filtering (\texttt{live\_irrelevance}, \texttt{live\_relevance}), multi-turn state tracking under missing-function, missing-parameter, and long-context stress (\texttt{multi\_turn\_*}), and three distinct persistent agentic-memory architectures (\texttt{memory\_kv}, \texttt{memory\_vector}, \texttt{memory\_rec\_sum}).
+\end{enumerate}
+
+\subsection{Model Selection (\texttt{DeepSeek-V4.1-Flash-1017}) and Thinking Regimes}
+
+All runs were executed against the \texttt{deepseek-flash} endpoint, served as \texttt{DeepSeek-V4.1-Flash-1017}, under two explicit request-level configurations: \textbf{\texttt{thinking-on}} (\texttt{"thinking":\ \{"type":\ "enabled"\}}) and \textbf{\texttt{thinking-off}} (\texttt{"thinking":\ \{"type":\ "disabled"\}}). This model and dual-regime setup was chosen for four reasons:
+\begin{enumerate}
+    \item \textbf{Controlled within-model reasoning toggle:} Supporting explicit \texttt{enabled} versus \texttt{disabled} thinking on identical model weights, native tool-call parser, and tokenizer isolates the effect of internal chain-of-thought reasoning without cross-model confounding.
+    \item \textbf{Exact component-level token telemetry:} The endpoint reports exact integer \texttt{prompt\_tokens} and \texttt{output\_tokens}, populating integer \texttt{reasoning\_tokens} on $100\%$ of \texttt{thinking-on} bills ($53{,}973$ succeeded scoring bills) and emitting zero positive reasoning tokens across all \texttt{thinking-off} bills ($47{,}190$ succeeded scoring bills; verified via wire-hash checks and $33/33$ identical-output sibling request pairs showing exact $0$-token output difference when the \texttt{reasoning\_tokens} subfield is omitted).
+    \item \textbf{Throughput for full-factorial coverage:} Flash-tier latency and cost efficiency enabled complete execution of all $25{,}016$ arm-case scoring slots across the 14 sets in both modes without subsampling.
+    \item \textbf{Distinct agentic failure and cost dynamics:} Internal reasoning may infer tool semantics from minimal descriptions or launch extra exploratory retrieval steps, whereas non-reasoning inference relies directly on surface schema wording for immediate call decisions and latency-sensitive deployments. Testing both regimes verifies whether findings hold across both deployment modes.
+\end{enumerate}
+
+\subsection{Applicability of \texttt{X} and \texttt{SX} Only on Two Sets}
+
+Although arms \texttt{X} and \texttt{SX} were executed across all 14 sets, the lexical-neighbour contrast trigger in \texttt{X} fires on $100\%$ of cases ($155/155$) \emph{only} on \textbf{\texttt{memory\_kv}} and \textbf{\texttt{memory\_vector}}, where parallel \texttt{core\_memory\_*} and \texttt{archival\_memory\_*} retrieval/search functions appear together in every case's catalogue (Table~\ref{tab:sets}). Across the remaining 12 sets, \texttt{X} fires on $0.0\%$ of cases in eight sets (all four \texttt{multi\_turn\_*} sets, \texttt{memory\_rec\_sum}, \texttt{live\_parallel}, \texttt{live\_parallel\_multiple}, and \texttt{live\_relevance}) and on only $1.2\%$--$2.2\%$ of cases in four single-turn sets ($4/200$ on \texttt{multiple}, $3/200$ on \texttt{parallel\_multiple}, $13/1{,}053$ on \texttt{live\_multiple}, and $8/372$ on \texttt{live\_irrelevance}). On sets with $0\%$--$2.2\%$ firing, $97.8\%$--$100\%$ of \texttt{X} payloads are identical to \texttt{U} (and \texttt{SX} to \texttt{S}), so set-level statistics would predominantly measure unmodified pass-through requests rather than contrast cues. Consequently, \texttt{X}, \texttt{SX}, and four-arm independence columns are kept visible across all tables for structural clarity, reported numerically on \texttt{memory\_kv} and \texttt{memory\_vector}, and masked as \texttt{NA} on the other 12 sets.
+
+\section{Empirical Results Analysis}
+
+\subsection{Single-Tool Compression (\texttt{S vs U}): Token Savings Without Harm to Accuracy}
+
+Tables~\ref{tab:raw_tokens_on}--\ref{tab:tests_off} report the complete succeeded-run raw token component sums and paired hypothesis tests against control \texttt{U} for \texttt{thinking-on} and \texttt{thinking-off}, Table~\ref{tab:accuracy} reports raw task accuracy and two-tailed exact McNemar comparisons against control \texttt{U} in both modes, and Figure~\ref{fig:s_vs_u} summarizes the paired input-token savings and accuracy differences across all 14 sets.
+
+\begin{figure}[t!]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    name=plot1,
+    width=0.49\textwidth,
+    height=6.6cm,
+    xbar,
+    bar width=3.0pt,
+    xmin=-36, xmax=46,
+    ytick={1,...,14},
+    yticklabels={
+        \texttt{memory\_rec\_sum} (155),
+        \texttt{memory\_vector} (155),
+        \texttt{memory\_kv} (155),
+        \texttt{mt\_long\_context} (200),
+        \texttt{mt\_miss\_param} (200),
+        \texttt{mt\_miss\_func} (200),
+        \texttt{mt\_base} (200),
+        \textcolor{smallnfg}{\texttt{live\_relevance} (11)},
+        \texttt{live\_irrelevance} (372),
+        \textcolor{smallnfg}{\texttt{live\_par\_mult} (24)},
+        \textcolor{smallnfg}{\texttt{live\_parallel} (2)},
+        \texttt{live\_multiple} (1053),
+        \texttt{parallel\_multiple} (200),
+        \texttt{multiple} (200)
+    },
+    yticklabel style={font=\scriptsize},
+    xtick={-30,-15,0,15,30,45},
+    xticklabel style={font=\scriptsize},
+    xlabel={\scriptsize Cohort Input Token Save vs.\ \texttt{U} (\%)},
+    title={\footnotesize\textbf{(a) \texttt{S vs U} Input Token Save (\%)}},
+    title style={yshift=-3pt},
+    xmajorgrids=true,
+    grid style={dashed,gray!35},
+    extra x ticks={0},
+    extra x tick labels={},
+    extra x tick style={grid=major,major grid style={solid,black!60}},
+    enlarge y limits=0.05,
+    legend style={at={(0.5,-0.20)},anchor=north,legend columns=2,font=\scriptsize,draw=none}
+]
+\addplot[fill=accentblue,draw=accentblue!90!black] coordinates {
+    (4.3,14) (3.7,13) (3.1,12) (2.1,11) (3.5,10) (3.5,9) (2.7,8)
+    (23.2,7) (20.1,6) (19.6,5) (13.6,4) (13.1,3) (41.2,2) (4.2,1)
+};
+\addplot[fill=accentorange,draw=accentorange!90!black] coordinates {
+    (4.5,14) (3.9,13) (3.2,12) (2.2,11) (3.5,10) (3.6,9) (2.8,8)
+    (23.7,7) (22.3,6) (22.3,5) (9.7,4) (16.6,3) (17.5,2) (-32.2,1)
+};
+\legend{\texttt{thinking-on},\texttt{thinking-off}}
+\end{axis}
+
+\begin{axis}[
+    at={(plot1.east)},
+    anchor=west,
+    xshift=0.8cm,
+    width=0.36\textwidth,
+    height=6.6cm,
+    xbar,
+    bar width=3.0pt,
+    xmin=-13, xmax=12,
+    ytick={1,...,14},
+    yticklabels={},
+    xtick={-10,-5,0,5,10},
+    xticklabel style={font=\scriptsize},
+    xlabel={\scriptsize Accuracy $\Delta$ (\texttt{S} $-$ \texttt{U}, pp)},
+    title={\footnotesize\textbf{(b) \texttt{S vs U} Accuracy Difference (pp)}},
+    title style={yshift=-3pt},
+    xmajorgrids=true,
+    grid style={dashed,gray!35},
+    extra x ticks={0},
+    extra x tick labels={},
+    extra x tick style={grid=major,major grid style={solid,black!60}},
+    enlarge y limits=0.05,
+    legend style={at={(0.5,-0.20)},anchor=north,legend columns=2,font=\scriptsize,draw=none}
+]
+\addplot[fill=accentblue,draw=accentblue!90!black] coordinates {
+    (0.5,14) (2.5,13) (0.6,12) (0.0,11) (-4.2,10) (-1.1,9) (9.1,8)
+    (-3.5,7) (-3.0,6) (-0.5,5) (-3.0,4) (-3.2,3) (-1.3,2) (-0.6,1)
+};
+\addplot[fill=accentorange,draw=accentorange!90!black] coordinates {
+    (-0.5,14) (0.5,13) (-0.6,12) (0.0,11) (4.2,10) (-0.3,9) (-9.1,8)
+    (-1.5,7) (-0.5,6) (2.5,5) (-4.0,4) (-10.3,3) (8.4,2) (3.2,1)
+};
+\legend{\texttt{thinking-on},\texttt{thinking-off}}
+\end{axis}
+\end{tikzpicture}
+\caption{Per-set comparison of single-tool compression (\texttt{S}) against unmodified control (\texttt{U}) across the 14 BFCL~v4 scoring sets in \texttt{thinking-on} and \texttt{thinking-off} (muted labels denote small-sample sets with $n < 30$; no \texttt{All cases} summary bar is shown).}
+\label{fig:s_vs_u}
+\end{figure}
+
+\textbf{Input token savings.} On the primary one-tailed \texttt{0\%} paired sign-flip test ($H_1: \text{Save} > 0\%$ at $\alpha = 0.05$), \texttt{S vs U} achieves statistically significant input-token savings on \textbf{$11 / 14$ sets in \texttt{thinking-on}} and \textbf{$12 / 14$ sets in \texttt{thinking-off}} (Tables~\ref{tab:tests_on} and~\ref{tab:tests_off}). The savings stratify clearly by catalogue structure and interaction horizon:
+\begin{itemize}
+    \item \emph{Multi-turn tool suites ($n = 200$ per set, $26.6$--$27.8$ tools/case):} Because \texttt{S} removes $57.1\%$ of suite description prose ($\sim 1{,}039$--$1{,}086$ prompt tokens at Turn~0 Step~0) and multi-turn trajectories re-bill the active tool definitions across $10.4$--$15.2$ requests per case, multi-turn benchmarks realize large absolute and relative reductions. On \texttt{multi\_turn\_base}, \texttt{multi\_turn\_miss\_func}, and \texttt{multi\_turn\_miss\_param}, \texttt{S} saves $+19.6\%$ to $+23.2\%$ of input tokens in \texttt{thinking-on} ($+14.2\text{k}$ to $+19.4\text{k}$ tok/case; \texttt{@ p=0.05} lower bounds $+15.2\%$ to $+21.0\%$) and $+22.3\%$ to $+23.7\%$ in \texttt{thinking-off} ($+11.2\text{k}$ to $+13.8\text{k}$ tok/case; \texttt{@ p=0.05} bounds $+19.8\%$ to $+22.4\%$). All three sets pass the \texttt{0\%}, \texttt{10\%}, and \texttt{15\%} one-tailed threshold tests ($p \le 0.046$ in \texttt{on}; $p < 0.0001$ in \texttt{off}), with \texttt{multi\_turn\_base} (\texttt{on} $p = 0.009$; \texttt{off} $p < 0.0001$) and \texttt{multi\_turn\_miss\_param} (\texttt{off} $p = 0.013$) also significantly exceeding \texttt{20\%}. On \texttt{multi\_turn\_long\_context}, \texttt{S} saves $+13.6\%$ ($+22.0\text{k}$ tok/case, \texttt{0\%} $p = 0.0003$, \texttt{@ p=0.05} $= +7.3\%$) in \texttt{thinking-on} and $+9.7\%$ ($+10.1\text{k}$ tok/case, \texttt{0\%} $p < 0.0001$, \texttt{@ p=0.05} $= +5.8\%$) in \texttt{thinking-off}.
+    \item \emph{Single-turn sets ($2.0$--$4.2$ tools/case, $1.00$ bill/case):} \texttt{S} reduces input tokens on $100\%$ of cases within every single-turn set ($0$ cases increased) by $+2.1\%$ to $+4.5\%$ ($+12$ to $+42$ tok/case). Every single-turn set with $n \ge 11$ reaches $p \le 0.0005$ at \texttt{0\%} ($p < 0.0001$ across all four $n \ge 30$ sets in both modes), while \texttt{10\%/15\%/20\%} $p$-values are $1.000$ because compact $2$--$4$-tool schemas represent a modest share of total single-turn prompt tokens.
+    \item \emph{Agentic memory ($n = 155$ per set):} On \texttt{memory\_kv}, \texttt{S} saves $+13.1\%$ input tokens in \texttt{thinking-on} (\texttt{0\%} $p = 0.010$, \texttt{@ p=0.05} $= +4.2\%$) and $+16.6\%$ in \texttt{thinking-off} (\texttt{0\%} $p = 0.003$, \texttt{@ p=0.05} $= +7.0\%$). On \texttt{memory\_vector}, \texttt{S} saves $+17.5\%$ in \texttt{thinking-off} (\texttt{0\%} $p < 0.0001$, \texttt{10\%} $p = 0.025$, \texttt{@ p=0.05} $= +11.3\%$) and achieves a $+41.2\%$ point reduction ($+5.3\text{k}$ tok/case, \texttt{@ p=0.05} $= +3.0\%$, \texttt{0\%} sign-flip $p = 0.052$) in \texttt{thinking-on}.
+\end{itemize}
+
+\begin{table}[t!]
+\centering
+\begin{threeparttable}
+\caption{Succeeded-Run Raw Token Component Sums by Set --- \texttt{thinking-on} and \texttt{thinking-off} (\texttt{both\_finished})}
+\label{tab:raw_tokens_on}
+\scriptsize
+\setlength{\tabcolsep}{2.1pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{@{}l rrrr rrrr | rr rr@{}}
+\toprule
+ & \multicolumn{8}{c|}{\textbf{\texttt{thinking-on} Raw Token Sums (Arms \texttt{U} and \texttt{S})}} & \multicolumn{4}{c}{\textbf{\texttt{thinking-off} Raw Token Sums (\texttt{U}, \texttt{S})}} \\
+\cmidrule(lr){2-9}\cmidrule(l){10-13}
+ & \multicolumn{4}{c}{Control \texttt{U}} & \multicolumn{4}{c|}{Editor \texttt{S}} & \multicolumn{2}{c}{Control \texttt{U}} & \multicolumn{2}{c}{Editor \texttt{S}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-11}\cmidrule(l){12-13}
+Set $(n)$ & Input & Reas. & Out\textsubscript{excl} & Cons.\ Out & Input & Reas. & Out\textsubscript{excl} & Cons.\ Out & Input & Cons.\ Out\tnote{a} & Input & Cons.\ Out\tnote{a} \\
+\midrule
+\texttt{multiple}\setn{200} & 132,443 & 4,976 & 16,300 & 21,276 & 126,759 & 5,032 & 16,000 & 21,032 & 127,643 & 16,808 & 121,959 & 16,685 \\
+\texttt{parallel\_multiple}\setn{200} & 138,293 & 13,191 & 41,009 & 54,200 & 133,134 & 14,529 & 40,410 & 54,939 & 133,493 & 41,342 & 128,334 & 41,403 \\
+\texttt{live\_multiple}\setn{1053} & 1,289,736 & 67,814 & 91,598 & 159,412 & 1,249,313 & 68,494 & 90,794 & 159,288 & 1,264,432 & 94,603 & 1,224,009 & 94,519 \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_parallel}}\smsetn{2} & \smtxt{1,123} & \smtxt{33} & \smtxt{161} & \smtxt{194} & \smtxt{1,099} & \smtxt{56} & \smtxt{161} & \smtxt{217} & \smtxt{1,075} & \smtxt{166} & \smtxt{1,051} & \smtxt{168} \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_parallel\_multiple}}\smsetn{24} & \smtxt{27,052} & \smtxt{1,223} & \smtxt{3,205} & \smtxt{4,428} & \smtxt{26,114} & \smtxt{1,325} & \smtxt{3,233} & \smtxt{4,558} & \smtxt{26,476} & \smtxt{3,169} & \smtxt{25,538} & \smtxt{3,206} \\
+\texttt{live\_irrelevance}\setn{372} & 448,128 & 46,975 & 48,733 & 95,708 & 432,416 & 52,097 & 48,697 & 100,794 & 439,170 & 44,745 & 423,458 & 43,663 \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_relevance}}\smsetn{11} & \smtxt{13,111} & \smtxt{1,562} & \smtxt{1,893} & \smtxt{3,455} & \smtxt{12,751} & \smtxt{1,916} & \smtxt{1,657} & \smtxt{3,573} & \smtxt{12,846} & \smtxt{1,430} & \smtxt{12,486} & \smtxt{1,357} \\
+\texttt{multi\_turn\_base}\setn{200} & 12,231,203 & 167,632 & 209,390 & 377,022 & 9,397,807 & 155,737 & 216,022 & 371,759 & 9,475,824 & 184,395 & 7,228,255 & 188,227 \\
+\texttt{multi\_turn\_miss\_func}\setn{200} & 19,317,730 & 453,464 & 334,840 & 788,304 & 15,442,135 & 458,132 & 327,449 & 785,581 & 12,411,596 & 271,447 & 9,645,289 & 275,933 \\
+\texttt{multi\_turn\_miss\_param}\setn{200} & 15,266,974 & 242,933 & 274,500 & 517,433 & 12,281,169 & 253,447 & 263,671 & 517,118 & 11,348,679 & 224,444 & 8,823,050 & 224,414 \\
+\texttt{multi\_turn\_long\_context}\setn{200} & 32,315,726 & 304,510 & 274,052 & 578,562 & 27,920,939 & 306,352 & 287,746 & 594,098 & 20,898,744 & 281,542 & 18,880,006 & 274,878 \\
+\texttt{memory\_kv}\setn{155} & 1,747,994 & 25,517 & 49,813 & 75,330 & 1,518,650 & 25,056 & 48,849 & 73,905 & 853,479 & 24,764 & 711,643 & 23,460 \\
+\texttt{memory\_vector}\setn{155} & 1,992,829 & 26,915 & 34,331 & 61,246 & 1,171,777 & 21,450 & 36,064 & 57,514 & 617,841 & 21,878 & 509,967 & 21,354 \\
+\texttt{memory\_rec\_sum}\setn{155} & 969,254 & 25,412 & 34,637 & 60,049 & 928,642 & 22,482 & 32,881 & 55,363 & 672,314 & 14,067 & 889,051 & 15,483 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]
+\scriptsize
+\item[a] In \texttt{thinking-off}, \texttt{Reasoning} $= 0$ identically on all 14 sets and all arms, so $\text{Out (excl.\ reas.)} \equiv \text{Cons.\ Out}$. Raw token sums for \texttt{X} and \texttt{SX} are \texttt{NA} on the 12 sets with $\texttt{X} < 100\%$ and are reported in full for \texttt{memory\_kv} and \texttt{memory\_vector} in Table~\ref{tab:indep_tok}.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\begin{threeparttable}
+\caption{Paired Token-Save (One-Tailed Input) and Output Token-Use (Two-Tailed) Tests vs.\ Control \texttt{U} --- \texttt{thinking-on}}
+\label{tab:tests_on}
+\scriptsize
+\setlength{\tabcolsep}{3.1pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}ll r rrrrr >{\columncolor{outbg}}r >{\columncolor{outbg}}r >{\columncolor{outbg}}r@{}}
+\toprule
+ & & & \multicolumn{5}{c}{\textbf{Input Token Save ($H_0$: no save; $H_1$: save, 1-tailed)}} & \multicolumn{3}{c}{\cellcolor{outbg}\textbf{Output Use ($H_0$: same, 2-tailed)}} \\
+\cmidrule(lr){4-8}\cmidrule(l){9-11}
+Set $(n)$ & Comparison & Point Save & \texttt{0\%} $p$ & \texttt{10\%} $p$ & \texttt{15\%} $p$ & \texttt{20\%} $p$ & \cellcolor{bndbg}\texttt{@ p=0.05} & Reas.\ $p$ & Out\textsubscript{excl} $p$ & Cons.\ $p$ \\
+\midrule
+\texttt{multiple}\setn{200} & \texttt{S vs U}\tnote{a} & $+4.3\%$ & \sig{$<$0.0001} & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$+4.1\%$ & 0.916 & 0.152 & 0.668 \\
+\texttt{parallel\_multiple}\setn{200} & \texttt{S vs U}\tnote{a} & $+3.7\%$ & \sig{$<$0.0001} & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$+3.5\%$ & 0.408 & 0.203 & 0.660 \\
+\texttt{live\_multiple}\setn{1053} & \texttt{S vs U}\tnote{a} & $+3.1\%$ & \sig{$<$0.0001} & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$+3.1\%$ & 0.890 & 0.393 & 0.978 \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_parallel}}\smsetn{2} & \smtxt{\texttt{S vs U}}\tnote{a} & \smtxt{$+2.1\%$} & \smtxt{0.250} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{$+2.1\%$} & \smtxt{0.500} & \smtxt{1.000} & \smtxt{0.500} \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_parallel\_multiple}}\smsetn{24} & \smtxt{\texttt{S vs U}}\tnote{a} & \smtxt{$+3.5\%$} & \smallsig{$<$0.0001} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{$+3.2\%$} & \smtxt{0.496} & \smtxt{0.795} & \smtxt{0.425} \\
+\texttt{live\_irrelevance}\setn{372} & \texttt{S vs U}\tnote{a} & $+3.5\%$ & \sig{$<$0.0001} & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$+3.4\%$ & 0.236 & 0.980 & 0.273 \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_relevance}}\smsetn{11} & \smtxt{\texttt{S vs U}}\tnote{a} & \smtxt{$+2.7\%$} & \smallsig{0.0005} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{$+2.4\%$} & \smtxt{0.492} & \smtxt{0.523} & \smtxt{0.859} \\
+\texttt{multi\_turn\_base}\setn{200} & \texttt{S vs U}\tnote{a} & $+23.2\%$ & \sig{$<$0.0001} & \sig{$<$0.0001} & \sig{$<$0.0001} & \sig{0.009} & \cellcolor{bndbg}$+21.0\%$ & 0.211 & 0.237 & 0.665 \\
+\texttt{multi\_turn\_miss\_func}\setn{200} & \texttt{S vs U}\tnote{a} & $+20.1\%$ & \sig{$<$0.0001} & \sig{0.0003} & \sig{0.046} & 0.496 & \cellcolor{bndbg}$+15.2\%$ & 0.922 & 0.430 & 0.953 \\
+\texttt{multi\_turn\_miss\_param}\setn{200} & \texttt{S vs U}\tnote{a} & $+19.6\%$ & \sig{$<$0.0001} & \sig{$<$0.0001} & \sig{0.004} & 0.599 & \cellcolor{bndbg}$+16.8\%$ & 0.479 & 0.120 & 0.984 \\
+\texttt{multi\_turn\_long\_context}\setn{200} & \texttt{S vs U}\tnote{a} & $+13.6\%$ & \sig{0.0003} & 0.180 & 0.653 & 0.963 & \cellcolor{bndbg}$+7.3\%$ & 0.950 & 0.186 & 0.644 \\
+\midrule
+\texttt{memory\_kv}\setn{155} & \texttt{S vs U} & $+13.1\%$ & \sig{0.010} & 0.276 & 0.641 & 0.915 & \cellcolor{bndbg}$+4.2\%$ & 0.818 & 0.774 & 0.768 \\
+\texttt{memory\_kv}\setn{155} & \texttt{X vs U} & $-2.8\%$ & 0.656 & 0.972 & 0.998 & 1.000 & \cellcolor{bndbg}$-15.5\%$ & 0.499 & 0.378 & 0.900 \\
+\texttt{memory\_kv}\setn{155} & \texttt{SX vs U} & $+6.9\%$ & 0.086 & 0.733 & 0.963 & 0.999 & \cellcolor{bndbg}$-1.7\%$ & 0.235 & 0.900 & 0.348 \\
+\midrule
+\texttt{memory\_vector}\setn{155} & \texttt{S vs U} & $+41.2\%$ & 0.052 & 0.127 & 0.199 & 0.273 & \cellcolor{bndbg}$+3.0\%$ & 0.178 & 0.517 & 0.555 \\
+\texttt{memory\_vector}\setn{155} & \texttt{X vs U} & $+31.0\%$ & 0.274 & 0.319 & 0.357 & 0.389 & \cellcolor{bndbg}$-15.6\%$ & 0.092 & 0.838 & 0.303 \\
+\texttt{memory\_vector}\setn{155} & \texttt{SX vs U} & $+23.0\%$ & 0.387 & 0.377 & 0.430 & 0.496 & \cellcolor{bndbg}$-27.0\%$ & 0.422 & 0.931 & 0.564 \\
+\midrule
+\texttt{memory\_rec\_sum}\setn{155} & \texttt{S vs U}\tnote{a} & $+4.2\%$ & 0.333 & 0.740 & 0.893 & 0.968 & \cellcolor{bndbg}$-12.9\%$ & 0.354 & 0.590 & 0.430 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]
+\scriptsize
+\item[a] On the 12 sets outside \texttt{memory\_kv} and \texttt{memory\_vector}, \texttt{X vs U} and \texttt{SX vs U} cells are masked \texttt{NA} ($\texttt{X} < 100\%$). Highlighted $p$-values denote $p < 0.05$ (decision level $\alpha = 0.05$). All tests pair identical \texttt{both\_finished} \texttt{case\_id}s within \texttt{thinking-on}.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\begin{threeparttable}
+\caption{Paired Token-Save (One-Tailed Input) and Output Token-Use (Two-Tailed) Tests vs.\ Control \texttt{U} --- \texttt{thinking-off}}
+\label{tab:tests_off}
+\scriptsize
+\setlength{\tabcolsep}{3.1pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}ll r rrrrr >{\columncolor{outbg}}c >{\columncolor{outbg}}r >{\columncolor{outbg}}r@{}}
+\toprule
+ & & & \multicolumn{5}{c}{\textbf{Input Token Save ($H_0$: no save; $H_1$: save, 1-tailed)}} & \multicolumn{3}{c}{\cellcolor{outbg}\textbf{Output Use ($H_0$: same, 2-tailed)}} \\
+\cmidrule(lr){4-8}\cmidrule(l){9-11}
+Set $(n)$ & Comparison & Point Save & \texttt{0\%} $p$ & \texttt{10\%} $p$ & \texttt{15\%} $p$ & \texttt{20\%} $p$ & \cellcolor{bndbg}\texttt{@ p=0.05} & Reas.\ $p$ & Out\textsubscript{excl} $p$ & Cons.\ $p$ \\
+\midrule
+\texttt{multiple}\setn{200} & \texttt{S vs U}\tnote{a} & $+4.5\%$ & \sig{$<$0.0001} & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$+4.2\%$ & \nacell & \sig{0.047} & \sig{0.047} \\
+\texttt{parallel\_multiple}\setn{200} & \texttt{S vs U}\tnote{a} & $+3.9\%$ & \sig{$<$0.0001} & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$+3.7\%$ & \nacell & 0.337 & 0.337 \\
+\texttt{live\_multiple}\setn{1053} & \texttt{S vs U}\tnote{a} & $+3.2\%$ & \sig{$<$0.0001} & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$+3.1\%$ & \nacell & 0.874 & 0.874 \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_parallel}}\smsetn{2} & \smtxt{\texttt{S vs U}}\tnote{a} & \smtxt{$+2.2\%$} & \smtxt{0.250} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{$+2.2\%$} & \smallna & \smtxt{1.000} & \smtxt{1.000} \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_parallel\_multiple}}\smsetn{24} & \smtxt{\texttt{S vs U}}\tnote{a} & \smtxt{$+3.5\%$} & \smallsig{$<$0.0001} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{$+3.2\%$} & \smallna & \smtxt{0.814} & \smtxt{0.814} \\
+\texttt{live\_irrelevance}\setn{372} & \texttt{S vs U}\tnote{a} & $+3.6\%$ & \sig{$<$0.0001} & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$+3.4\%$ & \nacell & 0.224 & 0.224 \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_relevance}}\smsetn{11} & \smtxt{\texttt{S vs U}}\tnote{a} & \smtxt{$+2.8\%$} & \smallsig{0.0005} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{1.000} & \smtxt{$+2.4\%$} & \smallna & \smtxt{0.328} & \smtxt{0.328} \\
+\texttt{multi\_turn\_base}\setn{200} & \texttt{S vs U}\tnote{a} & $+23.7\%$ & \sig{$<$0.0001} & \sig{$<$0.0001} & \sig{$<$0.0001} & \sig{$<$0.0001} & \cellcolor{bndbg}$+22.4\%$ & \nacell & 0.105 & 0.105 \\
+\texttt{multi\_turn\_miss\_func}\setn{200} & \texttt{S vs U}\tnote{a} & $+22.3\%$ & \sig{$<$0.0001} & \sig{$<$0.0001} & \sig{$<$0.0001} & 0.071 & \cellcolor{bndbg}$+19.8\%$ & \nacell & 0.309 & 0.309 \\
+\texttt{multi\_turn\_miss\_param}\setn{200} & \texttt{S vs U}\tnote{a} & $+22.3\%$ & \sig{$<$0.0001} & \sig{$<$0.0001} & \sig{$<$0.0001} & \sig{0.013} & \cellcolor{bndbg}$+20.6\%$ & \nacell & 0.993 & 0.993 \\
+\texttt{multi\_turn\_long\_context}\setn{200} & \texttt{S vs U}\tnote{a} & $+9.7\%$ & \sig{$<$0.0001} & 0.540 & 0.996 & 1.000 & \cellcolor{bndbg}$+5.8\%$ & \nacell & 0.620 & 0.620 \\
+\midrule
+\texttt{memory\_kv}\setn{155} & \texttt{S vs U} & $+16.6\%$ & \sig{0.003} & 0.123 & 0.379 & 0.738 & \cellcolor{bndbg}$+7.0\%$ & \nacell & 0.431 & 0.431 \\
+\texttt{memory\_kv}\setn{155} & \texttt{X vs U} & $-42.8\%$ & 1.000 & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$-58.5\%$ & \nacell & \sig{$<$0.0001} & \sig{$<$0.0001} \\
+\texttt{memory\_kv}\setn{155} & \texttt{SX vs U} & $-7.1\%$ & 0.907 & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$-16.8\%$ & \nacell & \sig{0.0004} & \sig{0.0004} \\
+\midrule
+\texttt{memory\_vector}\setn{155} & \texttt{S vs U} & $+17.5\%$ & \sig{$<$0.0001} & \sig{0.025} & 0.254 & 0.765 & \cellcolor{bndbg}$+11.3\%$ & \nacell & 0.627 & 0.627 \\
+\texttt{memory\_vector}\setn{155} & \texttt{X vs U} & $-11.9\%$ & 0.979 & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$-22.1\%$ & \nacell & 0.079 & 0.079 \\
+\texttt{memory\_vector}\setn{155} & \texttt{SX vs U} & $+20.3\%$ & \sig{$<$0.0001} & \sig{0.005} & 0.081 & 0.469 & \cellcolor{bndbg}$+14.0\%$ & \nacell & 0.272 & 0.272 \\
+\midrule
+\texttt{memory\_rec\_sum}\setn{155} & \texttt{S vs U}\tnote{a} & $-32.2\%$ & 0.999 & 1.000 & 1.000 & 1.000 & \cellcolor{bndbg}$-71.5\%$ & \nacell & 0.491 & 0.491 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]
+\scriptsize
+\item[a] On the 12 sets outside \texttt{memory\_kv} and \texttt{memory\_vector}, \texttt{X vs U} and \texttt{SX vs U} cells are masked \texttt{NA}. In \texttt{thinking-off}, control \texttt{Reasoning} sum is $0$ on every set, so \texttt{Reasoning} output tests are undefined and marked \texttt{NA}. Highlighted $p$-values denote $p < 0.05$.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\textbf{Output token stability.} Two-tailed paired within-case sign-flip tests confirm that compressing input descriptions under \texttt{S} does not cause compensatory increases in model reasoning traces or tool-call output verbosity. In \texttt{thinking-on} (Table~\ref{tab:tests_on}), \textbf{$0 / 42$ output component tests} for \texttt{S vs U} across \texttt{Reasoning}, \texttt{Out (excl.\ reas.)}, and \texttt{Cons.\ out} show a significant difference ($p \in [0.120, 1.000]$). In \texttt{thinking-off} (Table~\ref{tab:tests_off}), $13 / 14$ sets show no output difference ($p \in [0.105, 1.000]$), with only a $-123$-token total decrease ($\sim 0.6$ tok/case, $16{,}808 \to 16{,}685$, $p = 0.047$) on \texttt{multiple}. Consequently, net token reductions originate almost exclusively in input prompt compression.
+
+\textbf{Accuracy preservation.} Across all 14 scoring sets in \texttt{thinking-on} (Table~\ref{tab:accuracy}), \textbf{zero sets ($0 / 14$)} exhibit a statistically significant accuracy difference between \texttt{S} and control \texttt{U} under two-tailed exact McNemar testing ($p \in [0.302, 1.000]$; differences within $[-3.5, +2.5]$ percentage points across all $n \ge 30$ sets). In \texttt{thinking-off}, \textbf{$13 / 14$ sets} likewise show no statistically significant difference ($p \in [0.066, 1.000]$, including an $+8.4$~pp directional gain on \texttt{memory\_vector}, $49.7\% \to 58.1\%$, $p = 0.066$). The single statistically significant accuracy decrease across all 28 mode-set evaluations occurs on \texttt{thinking-off | memory\_kv} ($45.2\% \to 34.8\%$, $-10.3$~pp, discordant $+16/-32$, $p = 0.029$), an effect absent in \texttt{thinking-on} ($77.4\% \to 74.2\%$, $p = 0.473$) and eliminated when contrast cue \texttt{X} is combined with \texttt{S} in \texttt{SX} ($45.2\% \to 52.3\%$, $p = 0.126$).
+
+\begin{table}[t!]
+\centering
+\begin{threeparttable}
+\caption{Task Accuracy (\%) and Two-Tailed Exact Paired McNemar Comparisons vs.\ Control \texttt{U} (\texttt{thinking-on} and \texttt{thinking-off})}
+\label{tab:accuracy}
+\scriptsize
+\setlength{\tabcolsep}{2.7pt}
+\renewcommand{\arraystretch}{1.13}
+\begin{tabular}{@{}l rrrr rrr | rrrr rrr@{}}
+\toprule
+ & \multicolumn{7}{c|}{\textbf{\texttt{thinking-on} (Same \texttt{case\_id}s)}} & \multicolumn{7}{c}{\textbf{\texttt{thinking-off} (Same \texttt{case\_id}s)}} \\
+\cmidrule(lr){2-8}\cmidrule(l){9-15}
+ & \multicolumn{4}{c}{Raw Accuracy (\%)} & \multicolumn{3}{c|}{McNemar $p$ (2-tailed)} & \multicolumn{4}{c}{Raw Accuracy (\%)} & \multicolumn{3}{c}{McNemar $p$ (2-tailed)} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-8}\cmidrule(lr){9-12}\cmidrule(l){13-15}
+Set $(n)$ & \texttt{U} & \texttt{S} & \texttt{X} & \texttt{SX} & \texttt{S vs U} & \texttt{X vs U} & \texttt{SX vs U} & \texttt{U} & \texttt{S} & \texttt{X} & \texttt{SX} & \texttt{S vs U} & \texttt{X vs U} & \texttt{SX vs U} \\
+\midrule
+\texttt{multiple}\setn{200} & 92.5 & 93.0 & \nacell & \nacell & 1.000 & \nacell & \nacell & 93.5 & 93.0 & \nacell & \nacell & 1.000 & \nacell & \nacell \\
+\texttt{parallel\_multiple}\setn{200} & 81.5 & 84.0 & \nacell & \nacell & 0.302 & \nacell & \nacell & 87.5 & 88.0 & \nacell & \nacell & 1.000 & \nacell & \nacell \\
+\texttt{live\_multiple}\setn{1053} & 75.5 & 76.1 & \nacell & \nacell & 0.576 & \nacell & \nacell & 77.6 & 77.0 & \nacell & \nacell & 0.362 & \nacell & \nacell \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_parallel}}\smsetn{2} & \smtxt{100.0} & \smtxt{100.0} & \smallna & \smallna & \smtxt{1.000} & \smallna & \smallna & \smtxt{100.0} & \smtxt{100.0} & \smallna & \smallna & \smtxt{1.000} & \smallna & \smallna \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_parallel\_multiple}}\smsetn{24} & \smtxt{70.8} & \smtxt{66.7} & \smallna & \smallna & \smtxt{1.000} & \smallna & \smallna & \smtxt{70.8} & \smtxt{75.0} & \smallna & \smallna & \smtxt{1.000} & \smallna & \smallna \\
+\texttt{live\_irrelevance}\setn{372} & 76.6 & 75.5 & \nacell & \nacell & 0.388 & \nacell & \nacell & 79.6 & 79.3 & \nacell & \nacell & 1.000 & \nacell & \nacell \\
+\rowcolor{smallnbg}\smtxt{\texttt{live\_relevance}}\smsetn{11} & \smtxt{63.6} & \smtxt{72.7} & \smallna & \smallna & \smtxt{1.000} & \smallna & \smallna & \smtxt{81.8} & \smtxt{72.7} & \smallna & \smallna & \smtxt{1.000} & \smallna & \smallna \\
+\texttt{multi\_turn\_base}\setn{200} & 63.0 & 59.5 & \nacell & \nacell & 0.360 & \nacell & \nacell & 68.5 & 67.0 & \nacell & \nacell & 0.701 & \nacell & \nacell \\
+\texttt{multi\_turn\_miss\_func}\setn{200} & 51.5 & 48.5 & \nacell & \nacell & 0.461 & \nacell & \nacell & 50.5 & 50.0 & \nacell & \nacell & 1.000 & \nacell & \nacell \\
+\texttt{multi\_turn\_miss\_param}\setn{200} & 47.5 & 47.0 & \nacell & \nacell & 1.000 & \nacell & \nacell & 48.0 & 50.5 & \nacell & \nacell & 0.424 & \nacell & \nacell \\
+\texttt{multi\_turn\_long\_context}\setn{200} & 57.5 & 54.5 & \nacell & \nacell & 0.451 & \nacell & \nacell & 61.0 & 57.0 & \nacell & \nacell & 0.169 & \nacell & \nacell \\
+\texttt{memory\_kv}\setn{155} & 77.4 & 74.2 & 79.4 & 78.1 & 0.473 & 0.736 & 1.000 & 45.2 & 34.8 & 52.9 & 52.3 & \sig{0.029} & 0.081 & 0.126 \\
+\texttt{memory\_vector}\setn{155} & 79.4 & 78.1 & 83.9 & 84.5 & 0.856 & 0.210 & 0.169 & 49.7 & 58.1 & 49.7 & 52.9 & 0.066 & 1.000 & 0.542 \\
+\texttt{memory\_rec\_sum}\setn{155} & 80.0 & 79.4 & \nacell & \nacell & 1.000 & \nacell & \nacell & 65.2 & 68.4 & \nacell & \nacell & 0.500 & \nacell & \nacell \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]
+\scriptsize
+\item \emph{Notes:} $H_0$: no difference in accuracy vs.\ control \texttt{U}; $H_1$: difference in accuracy (two-tailed exact binomial McNemar test on discordant pairs, decision level $p = 0.05$). Because $0$ unfinished scoring slots exist, \texttt{all\_ids} and \texttt{both\_finished} pairing rules select the identical $n$ cases and yield identical figures on every set.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{Hypothesized Structural Implications Behind Set-Level Variations}
+
+Audit inspection of the per-case and Turn-0 Step-0 token ledgers identifies four structural mechanisms that explain set-level variations in relative savings and significance. Each mechanism below is recorded strictly as an \emph{explanatory hypothesis} rather than a procedural defect or a proven causal law:
+\begin{enumerate}
+    \item \textbf{Post-Step-0 tool-return payload dilution on \texttt{multi\_turn\_long\_context}:} At Turn~0 Step~0, \texttt{S} saves the exact same $217{,}274$ initial schema tokens across the 200 scenarios as \texttt{multi\_turn\_base} ($\sim 27.7\%$--$27.9\%$ Step-0 compression), and full-run savings reach $+22.0\text{k}$ (\texttt{on}, $p = 0.0003$) and $+10.1\text{k}$ (\texttt{off}, $p < 0.0001$) input tokens per case. However, multi-ten-thousand-token tool-execution return payloads injected at $\text{step} \ge 1$ reduce the pre-payload prompt share to $28.9\%$ (\texttt{on}) and $39.0\%$ (\texttt{off}), inflating control denominators by $2.61\times$ and $2.19\times$ relative to \texttt{multi\_turn\_base} and diluting percentage thresholds (\texttt{10\%/15\%/20\%}).
+    \item \textbf{Fixed prompt framing ceiling and $n = 2$ permutation floor on single-turn sets (\texttt{LP-1}, \texttt{LP-2}):} On \texttt{live\_parallel} ($n = 2$), both cases deterministically save $+12$ input tokens (\texttt{@ p=0.05} bound $+2.1\%$ in \texttt{on}, $+2.2\%$ in \texttt{off}), but an exact one-tailed sign-flip test over $2^2 = 4$ permutations has a mathematical minimum $p$-value of $1/4 = 0.250$ (\texttt{LP-1}, a sample-size limitation). More broadly, across all seven single-turn sets ($2.0$--$4.2$ tools/case, zero suite preambles on \texttt{live\_parallel}), chat framing, JSON parameter keys, and user queries constitute $\sim 95\%$--$98\%$ of prompt tokens, bounding relative input savings to $+2.1\%$--$+4.5\%$ (\texttt{LP-2}).
+    \item \textbf{Prerequisite recursive-summary carryover on \texttt{memory\_rec\_sum} (\texttt{MRS-1}--\texttt{MRS-3}):} Although \texttt{S} cuts the 5-tool \texttt{memory\_rec\_sum} descriptions by $-49.1\%$ ($1{,}382 \to 704$ chars), Turn-0 Step-0 prompt tokens are higher on \texttt{S} than \texttt{U} on average ($-173$ tok in \texttt{on}, $-610$ tok in \texttt{off}), with zero within-domain Step-0 variance across all 25--50 queries per domain. \textbf{Hypothesis MRS-1} proposes that arm-specific upstream prerequisite runs (\texttt{*\_prereq\_*}) generated path-dependently longer persistent recursive text summaries under \texttt{S} in several domains ($+14.5\%$ total summary chars in \texttt{on}; $+21.3\%$ in \texttt{off}) that are injected into every scoring query's system prompt, outweighing the small $\sim 150$--$215$-token static buffer of a 5-tool schema across mostly single-bill trajectories (\textbf{MRS-2}), and further noisy due to multi-step retrieval/append episodes including one 21-bill \texttt{forced\_quit} trajectory in \texttt{thinking-off} (\textbf{MRS-3}).
+    \item \textbf{Reasoning-driven retrieval variance and right skew on \texttt{memory\_vector} (\texttt{MV-1}--\texttt{MV-3}, weakened \texttt{MV-4}):} Turn-0 Step-0 prompt tokens decrease on $155/155$ cases under \texttt{S} in both modes ($+352$ tok/case in \texttt{on}; $+379$ in \texttt{off}). In \texttt{thinking-off}, trajectories stay bounded within $1$--$3$ bills ($82.8\%$ pre-payload share; per-case $\Delta\text{Input}$ SD $2{,}009$), registering \texttt{0\%} ($p < 0.0001$) and \texttt{10\%} ($p = 0.025$) significance; an early-exit accuracy-tradeoff explanation (\textbf{MV-4}) is weakened because \texttt{thinking-off} accuracy \emph{rises} ($49.7\% \to 58.1\%$) at identical mean bill count ($1.50$) with positive savings across every accuracy stratum. In \texttt{thinking-on}, \textbf{Hypothesis MV-1} proposes that internal reasoning nearly doubles tool calls, triggers $16$--$27$ full \texttt{archival\_memory\_retrieve\_all} dumps over $2.1\times$ larger prerequisite archival stores, shrinks pre-payload share to $35.8\%$, and inflates $\Delta\text{Input}$ SD $26\times$ ($52{,}246$ vs.\ $2{,}009$). \textbf{Hypothesis MV-2} notes that while $107/155$ cases save input tokens (median $+12.5\%$), a single extreme control trajectory (\texttt{memory\_vector\_98-student-18}, $+635{,}403$ saved tokens, $77.4\%$ of cohort net saving) pins the sum-based sign-flip $p$-value at $0.052$ even as the bootstrap \texttt{@ p=0.05} bound is $+3.0\%$. Finally, \textbf{Hypothesis MV-3} proposes that combined \texttt{SX} curbs full-store dumps in short \texttt{thinking-off} trajectories ($1$ vs.\ $4$ \texttt{retrieve\_all} calls; $+20.3\%$ input save, $p < 0.0001$) whereas exploratory \texttt{thinking-on} reasoning overrides the short cue ($27$ calls; $p = 0.387$).
+\end{enumerate}
+
+\subsection{Contrast-Cue Editor (\texttt{X vs U}): Potential for Accuracy Gain Without Statistical Significance}
+
+On the two sets where contrast cues apply to $100\%$ of cases (\texttt{memory\_kv} and \texttt{memory\_vector}, $n = 155$ each; Table~\ref{tab:accuracy}), \texttt{X vs U} displays consistent directional accuracy gains without reaching $\alpha = 0.05$ statistical significance:
+\begin{itemize}
+    \item \texttt{thinking-on | memory\_kv}: $77.4\% \to 79.4\%$ ($120 \to 123 / 155$ correct, $+1.9$~pp, discordant $+19/-16$, $p = 0.736$).
+    \item \texttt{thinking-on | memory\_vector}: $79.4\% \to 83.9\%$ ($123 \to 130 / 155$ correct, $+4.5$~pp, discordant $+15/-8$, $p = 0.210$).
+    \item \texttt{thinking-off | memory\_kv}: $45.2\% \to 52.9\%$ ($70 \to 82 / 155$ correct, $+7.7$~pp, discordant $+26/-14$, $p = 0.081$).
+    \item \texttt{thinking-off | memory\_vector}: $49.7\% \to 49.7\%$ ($77 \to 77 / 155$ correct, $0.0$~pp, discordant $+29/-29$, $p = 1.000$).
+\end{itemize}
+Combined \texttt{SX vs U} similarly achieves higher point accuracy than control \texttt{U} in all four cells ($78.1\%$ vs.\ $77.4\%$, $p = 1.000$; $84.5\%$ vs.\ $79.4\%$, $p = 0.169$; $52.3\%$ vs.\ $45.2\%$, $p = 0.126$; and $52.9\%$ vs.\ $49.7\%$, $p = 0.542$). Because \texttt{X} appends disambiguating prose without compressing suite boilerplate, \texttt{X vs U} does not save input tokens ($p \ge 0.274$; Tables~\ref{tab:tests_on} and~\ref{tab:tests_off}) and increases output tokens on \texttt{thinking-off | memory\_kv} ($24{,}764 \to 32{,}727$, $p < 0.0001$; \texttt{SX vs U}: $24{,}764 \to 30{,}747$, $p = 0.0004$) as cues encourage additional retrieval calls rather than early termination. Overall, \texttt{X} shows promising directional accuracy potential---especially when non-reasoning tool selection faces closely named memory retrieval functions---but sample sizes of $n = 155$ ($23$--$58$ discordant pairs) lack statistical power to establish significance at $p < 0.05$.
+
+\subsection{Four-Arm Multiplicative Independence Check (\texorpdfstring{\texttt{SX = S $\times$ X}}{SX = S x X})}
+
+We test the hypothesis that intra-tool compression (\texttt{S}) and inter-tool contrast cues (\texttt{X}) act independently when composed sequentially in \texttt{SX}, formulated via the two-sided four-arm multiplicative null $H_0: (M_{SX}/M_U) = (M_S/M_U)\cdot(M_X/M_U)$ (equivalently $M_{SX}\cdot M_U = M_S\cdot M_X$) at decision level $p = 0.05$. Tables~\ref{tab:indep_tok} and~\ref{tab:indep_acc} report the complete raw four-arm figures and two-sided independence $p$-values across token components and accuracy on \texttt{memory\_kv} and \texttt{memory\_vector} (with all other 12 sets masked \texttt{NA}).
+
+\begin{table}[t!]
+\centering
+\begin{threeparttable}
+\caption{Four-Arm Multiplicative Independence on Token Components ($H_0: M_{SX}\cdot M_U = M_S\cdot M_X$, Two-Sided, Gate $p = 0.05$)}
+\label{tab:indep_tok}
+\scriptsize
+\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}ll rrrr rr r c@{}}
+\toprule
+Mode & Set $(n = 155)$ $\cdot$ Component & Raw \texttt{U} & Raw \texttt{S} & Raw \texttt{X} & Raw \texttt{SX} & Obs.\ \texttt{SX} Save & Pred.\ \texttt{SX} Save & $p$ (2-sided) & Gate ($0.05$) \\
+\midrule
+\multirow{4}{*}{\texttt{thinking-on}}
+ & \texttt{memory\_kv} $\cdot$ Input & 1,747,994 & 1,518,650 & 1,797,762 & 1,627,017 & $+6.9\%$ & $+10.6\%$ & 0.651 & Retain $H_0$ \\
+ & \texttt{memory\_kv} $\cdot$ Reasoning & 25,517 & 25,056 & 27,595 & 30,106 & $-18.0\%$ & $-6.2\%$ & 0.516 & Retain $H_0$ \\
+ & \texttt{memory\_kv} $\cdot$ Out (excl.\ reas.) & 49,813 & 48,849 & 47,050 & 50,178 & $-0.7\%$ & $+7.4\%$ & 0.361 & Retain $H_0$ \\
+ & \texttt{memory\_kv} $\cdot$ Cons.\ out & 75,330 & 73,905 & 74,645 & 80,284 & $-6.6\%$ & $+2.8\%$ & 0.379 & Retain $H_0$ \\
+\cmidrule(l){2-10}
+\multirow{4}{*}{\texttt{thinking-on}}
+ & \texttt{memory\_vector} $\cdot$ Input & 1,992,829 & 1,171,777 & 1,375,615 & 1,534,220 & $+23.0\%$ & $+59.4\%$ & 0.051 & Retain $H_0$ \\
+ & \texttt{memory\_vector} $\cdot$ Reasoning & 26,915 & 21,450 & 20,251 & 23,416 & $+13.0\%$ & $+40.0\%$ & 0.071 & Retain $H_0$ \\
+ & \texttt{memory\_vector} $\cdot$ Out (excl.\ reas.) & 34,331 & 36,064 & 34,875 & 34,492 & $-0.5\%$ & $-6.7\%$ & 0.606 & Retain $H_0$ \\
+ & \texttt{memory\_vector} $\cdot$ Cons.\ out & 61,246 & 57,514 & 55,126 & 57,908 & $+5.5\%$ & $+15.5\%$ & 0.401 & Retain $H_0$ \\
+\midrule
+\multirow{4}{*}{\texttt{thinking-off}}
+ & \texttt{memory\_kv} $\cdot$ Input & 853,479 & 711,643 & 1,218,547 & 913,920 & $-7.1\%$ & $-19.0\%$ & 0.176 & Retain $H_0$ \\
+ & \texttt{memory\_kv} $\cdot$ Reasoning & 0 & 0 & 0 & 0 & \nacell & \nacell & \nacell & Undefined \\
+ & \texttt{memory\_kv} $\cdot$ Out (excl.\ reas.) & 24,764 & 23,460 & 32,727 & 30,747 & $-24.2\%$ & $-25.2\%$ & 0.937 & Retain $H_0$ \\
+ & \texttt{memory\_kv} $\cdot$ Cons.\ out & 24,764 & 23,460 & 32,727 & 30,747 & $-24.2\%$ & $-25.2\%$ & 0.937 & Retain $H_0$ \\
+\cmidrule(l){2-10}
+\multirow{4}{*}{\texttt{thinking-off}}
+ & \texttt{memory\_vector} $\cdot$ Input & 617,841 & 509,967 & 691,080 & 492,646 & $+20.3\%$ & $+7.7\%$ & 0.053 & Retain $H_0$ \\
+ & \texttt{memory\_vector} $\cdot$ Reasoning & 0 & 0 & 0 & 0 & \nacell & \nacell & \nacell & Undefined \\
+ & \texttt{memory\_vector} $\cdot$ Out (excl.\ reas.) & 21,878 & 21,354 & 23,993 & 20,755 & $+5.1\%$ & $-7.0\%$ & 0.090 & Retain $H_0$ \\
+ & \texttt{memory\_vector} $\cdot$ Cons.\ out & 21,878 & 21,354 & 23,993 & 20,755 & $+5.1\%$ & $-7.0\%$ & 0.090 & Retain $H_0$ \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]
+\scriptsize
+\item \emph{Notes:} Paired 4-arm case bootstrap ($B = 10{,}000$, exact integer cross-products, $\texttt{SEED} = 20261204$) on identical \texttt{both\_finished} \texttt{case\_id}s ($n = 155$). All other 12 scoring sets have $\texttt{X} < 100\%$ and are masked \texttt{NA}.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\begin{threeparttable}
+\caption{Four-Arm Multiplicative Independence on Task Accuracy ($H_0: M_{SX}\cdot M_U = M_S\cdot M_X$, Two-Sided, Gate $p = 0.05$)}
+\label{tab:indep_acc}
+\footnotesize
+\setlength{\tabcolsep}{5.0pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}ll rrrr r r r c@{}}
+\toprule
+Mode & Set $(n = 155)$ & \texttt{U} (\%) & \texttt{S} (\%) & \texttt{X} (\%) & \texttt{SX} (\%) & Predicted \texttt{SX} ($\frac{\texttt{S}\times\texttt{X}}{\texttt{U}}$) & Obs./Pred. & $p$ (2-sided) & Gate ($0.05$) \\
+\midrule
+\texttt{thinking-on} & \texttt{memory\_kv}\setn{155} & 77.4 & 74.2 & 79.4 & 78.1 & $76.0\%$ & $1.027\times$ & 0.704 & Retain $H_0$ \\
+\texttt{thinking-on} & \texttt{memory\_vector}\setn{155} & 79.4 & 78.1 & 83.9 & 84.5 & $82.5\%$ & $1.024\times$ & 0.666 & Retain $H_0$ \\
+\texttt{thinking-off} & \texttt{memory\_kv}\setn{155} & 45.2 & 34.8 & 52.9 & 52.3 & $40.8\%$ & $1.280\times$ & 0.053 & Retain $H_0$ \\
+\texttt{thinking-off} & \texttt{memory\_vector}\setn{155} & 49.7 & 58.1 & 49.7 & 52.9 & $58.1\%$ & $0.911\times$ & 0.481 & Retain $H_0$ \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]
+\scriptsize
+\item \emph{Notes:} Paired 4-arm case bootstrap ($B = 10{,}000$, exact integer cross-products retaining ties in both tails, $\texttt{SEED} = 20261204$) on identical \texttt{case\_id}s ($n = 155$; \texttt{all\_ids} and \texttt{both\_finished} coincide identically). All other 12 scoring sets are masked \texttt{NA}.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+Across \textbf{all $14 / 14$ defined token-component tests} (Table~\ref{tab:indep_tok}) and \textbf{all $4 / 4$ accuracy tests} (Table~\ref{tab:indep_acc}), the two-sided $p$-value satisfies $p \ge 0.05$, so multiplicative independence between \texttt{S} and \texttt{X} is \textbf{retained on every displayed test}. Three cells approach the $0.05$ boundary without crossing it: \texttt{Input} tokens on \texttt{thinking-on | memory\_vector} ($p = 0.051$, unrounded $0.0506$, reflecting heavy-tailed multi-step retrieval variance), \texttt{Input} tokens on \texttt{thinking-off | memory\_vector} ($p = 0.053$, unrounded $0.0530$, where observed \texttt{SX} saving is $+20.3\%$ against $+7.7\%$ predicted), and \texttt{Accuracy} on \texttt{thinking-off | memory\_kv} ($p = 0.053$, unrounded $0.0530$, where observed \texttt{SX} accuracy is $52.3\%$ against $40.8\%$ multiplicative expectation, reflecting \texttt{X}'s recovery of \texttt{S}'s \texttt{thinking-off} accuracy drop). Because Monte Carlo standard error near $p = 0.05$ at $B = 10{,}000$ is $\approx 0.0032$ (confirmed stable under independent $B = 100{,}000$ verification checks), the empirical evidence remains consistent with treating \texttt{S} and \texttt{X} as multiplicatively independent interventions at $\alpha = 0.05$, while flagging these borderline agentic-memory cells for larger-sample investigation.
+
+\section{Limitations}
+
+Four limitations bound the scope and generalizability of the present findings:
+\begin{enumerate}
+    \item \textbf{Benchmarking rather than live production traffic:} BFCL~v4 is a curated and community-contributed evaluation benchmark rather than organic real-world agent telemetry \cite{bfclrepo}. Production agent deployments frequently involve larger heterogeneous tool ecosystems (such as enterprise OpenAPI or MCP tool servers), messier machine-generated docstrings, long multi-session user histories, and skewed real-world query distributions that may respond differently to static description edits.
+    \item \textbf{Evaluation on a single model:} All experiments were conducted on one model endpoint (\texttt{DeepSeek-V4.1-Flash-1017}). Although comparing \texttt{thinking-on} and \texttt{thinking-off} probes two distinct inference regimes on shared weights, sensitivity to boilerplate removal and short disambiguating cues may vary across model architectures, parameter scales, training recipes, and tokenizers.
+    \item \textbf{Limited dataset size and two-set applicability of \texttt{X}:} The cohort contains $3{,}127$ scoring cases per mode, and the lexical-neighbour trigger for \texttt{X} and \texttt{SX} achieved $100\%$ applicability on only two sets (\texttt{memory\_kv} and \texttt{memory\_vector}, $n = 155$ each, or $310$ cases per mode). At $n = 155$, exact paired McNemar tests are underpowered to confirm $+2$ to $+8$~pp accuracy improvements ($p \ge 0.081$), four-arm bootstrap interaction tests have limited power near $p \approx 0.05$, and unadjusted per-set $\alpha = 0.05$ decisions across multiple contrasts carry standard multiplicity risk.
+    \item \textbf{Small sample sizes ($n < 30$) on three live subsets:} After filtering to multi-tool prompts ($\texttt{len(tools)} > 1$), three live categories contain fewer than $30$ scoring cases: \texttt{live\_parallel} ($n = 2$), \texttt{live\_relevance} ($n = 11$), and \texttt{live\_parallel\_multiple} ($n = 24$). In particular, at $n = 2$ on \texttt{live\_parallel}, an exact one-tailed paired sign-flip test has only $2^2 = 4$ sign assignments and a minimum attainable $p$-value of $0.250$, rendering $\alpha = 0.05$ inference mathematically unattainable even when $100\%$ of cases save input tokens. This represents an inherent benchmark sample-size limitation rather than an operational or accounting flaw.
+\end{enumerate}
+
+\section{Future Works}
+
+Future research will proceed along two concrete tracks as experimental budget permits:
+\begin{enumerate}
+    \item \textbf{Rigorous experimental testing of the audit hypotheses:}
+    \begin{itemize}
+        \item \emph{Shared/frozen prerequisite memory snapshots (\texttt{MRS-1}--\texttt{MRS-3} and \texttt{MV-1}):} Evaluate \texttt{memory\_rec\_sum} and \texttt{memory\_vector} while holding Turn-0 Step-0 prerequisite memory snapshots (\texttt{<scenario>\_final.json} recursive summaries and \texttt{archival\_memory} stores) identical across \texttt{U}, \texttt{S}, \texttt{X}, and \texttt{SX}, directly isolating static tool-schema compression from upstream prerequisite autoregressive drift.
+        \item \emph{Step-decomposed and skew-robust token inference (\texttt{MV-1}, \texttt{MV-2}, and long-context dilution):} Pre-register step-separated ($\text{step} = 0$ vs.\ $\text{step} \ge 1$) prompt-token analyses alongside trimmed, winsorized, and rank-based paired tests to disentangle deterministic per-call schema savings from heavy-tailed retrieval dumps (\texttt{archival\_memory\_retrieve\_all}) and multi-step outlier loops.
+        \item \emph{Controlled contrast-cue ablations across reasoning regimes (\texttt{MV-3} and \texttt{memory\_kv} recovery):} Construct controlled tool suites with systematically varied lexical and semantic overlap to test when short contrast cues curb full-store dumps or prevent non-reasoning tool-selection errors (as observed in \texttt{thinking-off | memory\_kv}), and why internal reasoning overrides or diminishes those cues.
+    \end{itemize}
+    \item \textbf{Addressing benchmark, model, and sample-size limitations when budget is available:}
+    \begin{itemize}
+        \item Replicate the four-arm factorial protocol across multiple frontier and open-weight native function-calling model families and parameter scales.
+        \item Expand multi-tool parallel-call cohorts well beyond $n = 30$ (replacing small-$n$ slices such as \texttt{live\_parallel} $n = 2$) and build larger $100\%$-applicable contrast-cue benchmarks ($n \ge 500$ per set) to power $+2$--$+5$~pp accuracy tests and four-arm interaction tests definitively.
+        \item Extend evaluation to real-world production agent tool catalogues and benchmark \texttt{S}, \texttt{X}, and \texttt{SX} alongside external native description-only compressors such as TSCG \texttt{compressDescriptions} \cite{tscgcode,tscgpaper} under live provider token telemetry.
+    \end{itemize}
+\end{enumerate}
+
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\begin{thebibliography}{99}
+\small\raggedright
+\bibitem{bfclrepo} S. Patil et al., ``Berkeley Function Calling Leaderboard,'' official repository. \url{https://github.com/ShishirPatil/gorilla/tree/main/berkeley-function-call-leaderboard}.
+\bibitem{bfclmapping} BFCL, category mapping, source file. \url{https://github.com/ShishirPatil/gorilla/blob/main/berkeley-function-call-leaderboard/bfcl_eval/constants/category_mapping.py}.
+\bibitem{bfcladapter} BFCL, native OpenAI completion adapter, source file. \url{https://github.com/ShishirPatil/gorilla/blob/main/berkeley-function-call-leaderboard/bfcl_eval/model_handler/api_inference/openai_completion.py}.
+\bibitem{bfclast} BFCL, AST evaluator, source file. \url{https://github.com/ShishirPatil/gorilla/blob/main/berkeley-function-call-leaderboard/bfcl_eval/eval_checker/ast_eval/ast_checker.py}.
+\bibitem{bfclrunner} BFCL, evaluation runner, source file. \url{https://github.com/ShishirPatil/gorilla/blob/main/berkeley-function-call-leaderboard/bfcl_eval/eval_checker/eval_runner.py}.
+\bibitem{xu} Y. Xu et al., ``Concise and Precise Context Compression for Tool-Using Language Models,'' Appendix A.2, arXiv:2407.02043. \url{https://arxiv.org/html/2407.02043}.
+\bibitem{tscgcode} SKZL-AI, ``TSCG,'' README, Description-Only Mode. \url{https://github.com/SKZL-AI/tscg}.
+\bibitem{tscgpaper} F. Sakizli, ``TSCG: Deterministic Tool-Schema Compilation for Agentic LLM Deployments,'' arXiv:2605.04107, 2026. \url{https://arxiv.org/abs/2605.04107}.
+\bibitem{llmlingua} Microsoft, ``LLMLingua,'' project documentation and implementation. \url{https://github.com/microsoft/LLMLingua}.
+\bibitem{easytool} ``EasyTool,'' Sections 4.1--4.2 and Limitations, arXiv:2401.06201v3. \url{https://arxiv.org/html/2401.06201v3}.
+\bibitem{specificity} K. Sp\"{a}rck Jones, ``A statistical interpretation of term specificity and its application in retrieval,'' \emph{Journal of Documentation}, vol. 28, no. 1, pp. 11--21, 1972, section ``Weighting by specificity,'' doi: 10.1108/eb026526. \url{https://www.cl.cam.ac.uk/archive/ksj21/ksjdigipapers/jdoc72.pdf}.
+\bibitem{mmr} J. Carbonell and J. Goldstein, ``The use of MMR, diversity-based reranking for reordering documents and producing summaries,'' in \emph{Proc. SIGIR}, 1998, Sec. 2, doi: 10.1145/290941.291025. \url{https://www.cs.cmu.edu/~./jgc/publication/MMR_DiversityBased_Reranking_SIGIR_1998.pdf}.
+\end{thebibliography}
+
+\end{document}
