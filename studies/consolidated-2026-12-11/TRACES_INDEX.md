@@ -6,8 +6,8 @@
 
 | Role | Path | SHA-256 |
 |------|------|---------|
-| Accepted 12-page two-column study report (compiled PDF) | `reporting/report/tool-compression-report.pdf` | `582509c768da03190efb32e50413cf51b06c033ff1614c523aff6129affac725` |
-| Accepted study report LaTeX source (self-contained) | `reporting/report/tool-compression-report.tex` | `3d2a993dc7e0429929e63ad1f0d614b897dc6b1a1c3ebad9a801093648e12195` |
+| Accepted 12-page two-column study report (compiled PDF) | `reporting/report/tool-compression-report.pdf` | `21ec6e75ac30f019ac2102d1a5441bfd223199eb997242ccf00c308d44e6de67` |
+| Accepted study report LaTeX source (self-contained) | `reporting/report/tool-compression-report.tex` | `9916d143b92a513225c80901e898d811318c9bec645a28e4330de8ec3042079f` |
 | Reporting dashboard (stable reporting copy, `Token save`, `Accuracy` & `Independence` perspectives) | `reporting/dashboard.html` | `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` |
 | Reporting dashboard (builder output location, byte-identical) | `studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html` | `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` |
 | Canonical recovered per-case accuracy & tokens CSV (`6,254` rows, `0` unfinished slots) | `studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv` | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` |

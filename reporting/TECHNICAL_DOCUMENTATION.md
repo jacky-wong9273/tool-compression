@@ -2,7 +2,7 @@
 
 - **Settlement Status:** `official_settlement: false` (not official settlement and not READY)
 - **Companion Deliverables & Reproduction Guide:**
-  - Accepted 12-page study report: [`reporting/report/tool-compression-report.pdf`](report/tool-compression-report.pdf) (`SHA-256: 582509c768da03190efb32e50413cf51b06c033ff1614c523aff6129affac725`) and LaTeX source [`reporting/report/tool-compression-report.tex`](report/tool-compression-report.tex) (`SHA-256: 3d2a993dc7e0429929e63ad1f0d614b897dc6b1a1c3ebad9a801093648e12195`)
+  - Accepted 12-page study report: [`reporting/report/tool-compression-report.pdf`](report/tool-compression-report.pdf) (`SHA-256: 21ec6e75ac30f019ac2102d1a5441bfd223199eb997242ccf00c308d44e6de67`) and LaTeX source [`reporting/report/tool-compression-report.tex`](report/tool-compression-report.tex) (`SHA-256: 9916d143b92a513225c80901e898d811318c9bec645a28e4330de8ec3042079f`)
   - Perspectives reporting dashboard: [`reporting/dashboard.html`](dashboard.html) (`SHA-256: 485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38`)
   - Offline verification & scratch reproduction commands: [`reporting/HOW_TO_REPRODUCE.md`](HOW_TO_REPRODUCE.md)
 - **Primary Implementation Files:**
