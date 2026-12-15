@@ -23,6 +23,7 @@
 \pgfplotsset{compat=1.18}
 \usepackage[hyphens]{url}
 \usepackage[hidelinks,bookmarksnumbered=true]{hyperref}
+\usepackage{cuted}
 \urlstyle{same}
 
 % Float placement tuning for clean two-column wide floats
@@ -63,8 +64,7 @@
 \author{Wong On Bond\\
 \small UID: 3035687479 $\cdot$ \href{mailto:obwong.jacky@connect.hku.hk}{obwong.jacky@connect.hku.hk}\\
 \small The University of Hong Kong\\
-\small Repository: \url{https://github.com/jacky-wong9273/tool-compression}\\
-\small Acknowledgement: This report is assisted by Grok 4.7, Gemini Carbon, and Claude 5.5 Opus.}
+\small Repository: \url{https://github.com/jacky-wong9273/tool-compression}}
 \date{\small 14 December 2026}
 
 \begin{document}
@@ -628,6 +628,10 @@ Fourth, as established prior to experimentation in Section~\ref{sec:sets}, three
 Future research will pursue two concrete directions as experimental budget permits, beginning with controlled experimental designs that remove the confounds identified in this study. To test Hypotheses~\texttt{MRS-1}--\texttt{MRS-3} and~\texttt{MV-1} without upstream state carryover, \texttt{memory\_kv}, \texttt{memory\_vector}, and \texttt{memory\_rec\_sum} should be re-evaluated from identical frozen Turn-0 Step-0 prerequisite snapshots shared across \texttt{U}, \texttt{S}, \texttt{X}, and \texttt{SX}, paired with identical-request response sharing within each replicate and repeated \texttt{U} null replicates to separate query-time schema edits from trajectory variance. Follow-on protocols should likewise pre-register $\text{step} = 0$ versus $\text{step} \ge 1$ prompt-token decompositions, domain- and suite-blocked cluster resampling across expanded domain counts, high-precision Monte Carlo budgets ($B \ge 10^6$), and skew-robust paired estimators to test Hypotheses~\texttt{MV-1}, \texttt{MV-2}, and long-context payload dilution directly. Controlled contrast-cue ablations across stateless sibling-tool suites with systematically varied lexical overlap are also needed to test Hypothesis~\texttt{MV-3} and evaluate whether \texttt{S} and \texttt{X} interact on bounded accuracy (including logit/odds-ratio interaction models) without prerequisite confounding.
 
 A second direction will expand model diversity, sample sizes, external baselines, and real-world corpora. Replicating the four-arm protocol across diverse open-weight and frontier native tool-calling model families with multi-replicate formal non-inferiority designs will test generalizability beyond a single endpoint. At the benchmark level, multi-tool parallel cohorts should be expanded well above $n = 30$, and larger $100\%$-applicable contrast-cue benchmarks ($n \ge 500$ per set) should be constructed outside stateful memory. Finally, evaluating organic production tool catalogues (accounting separately for intrinsic prompt tokens and prefix-cached billing) and benchmarking \texttt{S}, \texttt{X}, and \texttt{SX} directly against external native description-only compressors such as TSCG \texttt{compressDescriptions} \cite{tscgcode,tscgpaper} under live provider telemetry will establish practical competitiveness alongside internal ablation tradeoffs.
+
+\begin{strip}
+\noindent\small Acknowledgement: This report is assisted by Grok 4.7, Gemini Carbon, and Claude 5.5 Opus.
+\end{strip}
 
 \phantomsection
 \addcontentsline{toc}{section}{References}

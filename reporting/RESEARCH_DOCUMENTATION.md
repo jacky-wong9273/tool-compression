@@ -2,8 +2,8 @@
 
 - **Settlement Status:** `official_settlement: false` (cleaned reporting package; **not** official settlement under Evaluation Protocol v1.1 and **not** a READY claim)
 - **Accepted Study Report (12-Page PDF & LaTeX Source):**
-  - [`reporting/report/tool-compression-report.pdf`](report/tool-compression-report.pdf) (`SHA-256: 21ec6e75ac30f019ac2102d1a5441bfd223199eb997242ccf00c308d44e6de67`)
-  - [`reporting/report/tool-compression-report.tex`](report/tool-compression-report.tex) (`SHA-256: 9916d143b92a513225c80901e898d811318c9bec645a28e4330de8ec3042079f`; offline scratch compilation in [`reporting/HOW_TO_REPRODUCE.md`](HOW_TO_REPRODUCE.md) §4 Step 6)
+  - [`reporting/report/tool-compression-report.pdf`](report/tool-compression-report.pdf) (`SHA-256: 5d0fe404d496741ff056846ebc863665895eb73ec5dd858c09e05c5e24995ec7`)
+  - [`reporting/report/tool-compression-report.tex`](report/tool-compression-report.tex) (`SHA-256: 5a4125407236b2fcb74bf22fb1ff07d28505d2196507334b37e57ef6322eeade`; offline scratch compilation in [`reporting/HOW_TO_REPRODUCE.md`](HOW_TO_REPRODUCE.md) §4 Step 6)
 - **Reporting Dashboard:** [`reporting/dashboard.html`](dashboard.html) (`SHA-256: 485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38`)
 - **Canonical Per-Case Data:**
   - [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) (`SHA-256: 90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f`)
