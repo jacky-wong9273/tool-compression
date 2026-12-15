@@ -2,10 +2,12 @@
 
 `official_settlement`: **false**. Paths and SHA-256 digests only; no credentials; not official and not READY.
 
-## 1. Canonical in-repository reporting results & dashboard
+## 1. Canonical in-repository reporting results, dashboard & study report
 
 | Role | Path | SHA-256 |
 |------|------|---------|
+| Accepted 12-page two-column study report (compiled PDF) | `reporting/report/tool-compression-report.pdf` | `80a3ceb89a444b422cd7a82a1393671cd459a8abd65ad23daa9b829809258d14` |
+| Accepted study report LaTeX source (self-contained) | `reporting/report/tool-compression-report.tex` | `e25fb9a9dda36a6425e835e89d30c48c0de059db9ed08e2101d9ceaf87d14a8b` |
 | Reporting dashboard (stable reporting copy, `Token save`, `Accuracy` & `Independence` perspectives) | `reporting/dashboard.html` | `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` |
 | Reporting dashboard (builder output location, byte-identical) | `studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html` | `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` |
 | Canonical recovered per-case accuracy & tokens CSV (`6,254` rows, `0` unfinished slots) | `studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv` | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` |
@@ -24,7 +26,7 @@
 | Canonical 14-set study catalog (`plan.json`) | `/home/box/cos/thinking-on-evaluate-tree-885daded-2026-12-04/studies/clean-start-usx/full/plan.json` | 14 scoring sets (`3,127` scoring IDs/mode; prerequisites excluded) |
 | Offline BFCL evaluator code & Python environment (optional re-score) | `/home/box/cos/thinking-on-evaluate-tree-885daded-2026-12-04/src` + `/home/box/cos/clean-start-usx-validation-2026-11-25/evaluator-env/bin/python` | Used with `--bfcl-root /workspace/tool-compression-flash-2026-11-17/gorilla` and `HF_HUB_OFFLINE=1` |
 
-## 3. Historicalarchive & external machine boundaries (not for reporting presentation)
+## 3. Historical archive & external machine boundaries (not for reporting presentation)
 
 - **Pre-retry, mixed-token, and rejected-additive intermediaries:** Removed from this reporting branch and preserved exclusively on local reference-only branch `agy/reference-mixed-token-intermediaries-2026-12-12` (commit `4a656a2bf59988596b14cc02b659f17e303b4b51`; **not** for reporting presentation).
 - **Superseded dashboards:** Preserved on local history branches (`agy/carbon-dashboard-audit-recovered-2026-12-12`, `agy/carbon-dashboard-split-token-accuracy-2026-12-13`, `agy/carbon-dashboard-summary-explanations-2026-12-13`, `agy/neon-remove-summary-rows-2026-12-13`, `agy/carbon-reporting-ready-2026-12-13`); removed from this reporting branch so only the audited perspectives reporting dashboard (`485d0050…`) is present.

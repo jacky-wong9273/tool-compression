@@ -10,26 +10,41 @@ Governance pin: `official_settlement` is `false` across all datasets, scripts, r
 
 All reporting results count **succeeded-run tokens only** (exact integer provider tokens, zero cache-hit discounting, zero USD conversion, zero failed/interrupted earlier-session tokens mixed into retried slots) across all **14 scoring sets** (`3,127` scoring cases per thinking mode, `6,254` per-case rows, `25,016` scoring slots, **`0` unfinished scoring slots**).
 
+### Study Report (LaTeX & Compiled PDF)
+
+- **Accepted 12-page two-column study report (PDF):** [`reporting/report/tool-compression-report.pdf`](reporting/report/tool-compression-report.pdf)
+  - SHA-256: `80a3ceb89a444b422cd7a82a1393671cd459a8abd65ad23daa9b829809258d14` (`12` pages, A4, `224,521` bytes)
+- **Self-contained LaTeX source (inline bibliography & TikZ/PGFPlots figure/tables):** [`reporting/report/tool-compression-report.tex`](reporting/report/tool-compression-report.tex)
+  - SHA-256: `e25fb9a9dda36a6425e835e89d30c48c0de059db9ed08e2101d9ceaf87d14a8b`
+  - Rebuild in an isolated scratch folder without overwriting the committed PDF (two `pdflatex` passes resolve cross-references and PDF bookmarks; see [`reporting/HOW_TO_REPRODUCE.md`](reporting/HOW_TO_REPRODUCE.md) §4 Step 6):
+    ```bash
+    mkdir -p /tmp/tc-report-pdf-repro
+    cp reporting/report/tool-compression-report.tex /tmp/tc-report-pdf-repro/
+    (cd /tmp/tc-report-pdf-repro && pdflatex -interaction=nonstopmode -halt-on-error tool-compression-report.tex && pdflatex -interaction=nonstopmode -halt-on-error tool-compression-report.tex)
+    ```
+
 ### Dashboard
 
 - **Reporting dashboard (`Token save`, `Accuracy` & `Independence` perspectives, self-contained HTML):** [`reporting/dashboard.html`](reporting/dashboard.html)
   - SHA-256: `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` (mirrored byte-for-byte at [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html))
   - Open directly in any browser (no local web server or network access needed).
 
-### Documentation (Three Kinds)
+### Documentation (Three Core Guides + Companion Hypotheses Analysis)
 
-1. **Research documentation** (study arms `U / S / X / SX`, the 14 scoring sets, hypotheses, same-ground rule, succeeded-run token counting, and reported results): [`reporting/RESEARCH_DOCUMENTATION.md`](reporting/RESEARCH_DOCUMENTATION.md)
+1. **Research documentation** (study arms `U / S / X / SX`, the 14 scoring sets — 11 primary `n >= 30` and 3 exploratory `n < 30` grayed sets — hypotheses, same-ground rule, succeeded-run token counting, reported results, and limitations): [`reporting/RESEARCH_DOCUMENTATION.md`](reporting/RESEARCH_DOCUMENTATION.md)
+   - Companion set-level limitation & future-work hypotheses analysis (`live_parallel` `n = 2` small-sample sign-flip floor; `memory_rec_sum` and `memory_vector` hypotheses, recorded as hypotheses rather than proven causes): [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md)
 2. **Technical documentation** (scoring, BFCL sequence-bound succeeded-session token binding, token components, pairing rules, statistical estimators, collision-free SHA-256 PRNG seeds, and `NA` rules): [`reporting/TECHNICAL_DOCUMENTATION.md`](reporting/TECHNICAL_DOCUMENTATION.md)
-3. **How-to documentation** (100% offline commands and file paths to verify and reproduce the cleaned CSVs, statistical tables, and reporting dashboard with zero paid calls): [`reporting/HOW_TO_REPRODUCE.md`](reporting/HOW_TO_REPRODUCE.md)
+3. **How-to reproduction guide** (100% offline commands and file paths to verify and reproduce the cleaned CSVs, statistical tables, reporting dashboard, and 12-page report PDF with zero paid calls, detailing both standalone git-checkout steps and full `/home/box/cos/` raw-bill verification): [`reporting/HOW_TO_REPRODUCE.md`](reporting/HOW_TO_REPRODUCE.md)
 
-Supporting audit & cleanup records:
-- Independence dashboard page restoration & independent audit (`0` mismatches across `24` DOM states, `5,880` rendered cells, `16` collapsible sections, `21` hover popovers, `121` heading tooltips, `2,920` unrounded `#packet` checks, `18` fresh-seed `B=100,000` independence MC checks, and `0` drift on `Token save` / `Accuracy` vs. `c3af391`): [`reporting/INDEPENDENCE_PAGE_AUDIT.md`](reporting/INDEPENDENCE_PAGE_AUDIT.md)
-- Independent dashboard perspectives & two-sided output test audit (`Token save` & `Accuracy` perspectives, heading tooltips, collapsible sections, and two-sided output sign-flip p-values): [`reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`](reporting/DASHBOARD_PERSPECTIVES_AUDIT.md)
-- Set `n` labels & small-`n` graying audit (confirms `set_name (n = N)` labels on all `14` scoring sets, readable graying on sets with `n < 30`, continued absence of the `All cases` summary row, and `0` drift across all `3,584` scored cells vs. `f38082d`): [`reporting/SET_N_LABELS_AUDIT.md`](reporting/SET_N_LABELS_AUDIT.md)
-- Summary-row removal audit (confirms removal of the `All cases` summary row from both `Token save` and `Accuracy` and `0` drift across all `14` scoring-set rows vs. `0bfacec`): [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](reporting/SUMMARY_ROW_REMOVAL_AUDIT.md)
-- Study limitations (`live_parallel` `n = 2` small-sample sign-flip limitation) & input token-save explanation hypotheses (`memory_rec_sum` and `memory_vector` hypotheses for limitations/future work, not procedural flaws or proven causes): [`reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md) (and [`reporting/RESEARCH_DOCUMENTATION.md`](reporting/RESEARCH_DOCUMENTATION.md) §6)
-- Reporting cleanup report: [`REPORTING_CLEANUP.md`](REPORTING_CLEANUP.md)
-- Raw token component split & `thinking-off` reasoning `null -> 0` forensic report: [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/REAUDIT_REPORT.md`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/REAUDIT_REPORT.md)
+### Process-History, Audit & Editorial Records (Provenance Only — Not Reproduction Instructions)
+
+The markdown notes below record historical audit milestones and multi-round manuscript review decisions. They are preserved in place as provenance and are **not** needed to reproduce the datasets, dashboard, or report PDF:
+
+- Documentation cleanliness & offline reproduction review notes (`main` `d6be196` comparison and end-to-end verification log): [`reporting/DOCS_REVIEW_NOTES.md`](reporting/DOCS_REVIEW_NOTES.md)
+- Reporting tree cleanup & SHA-256 ledger: [`REPORTING_CLEANUP.md`](REPORTING_CLEANUP.md)
+- Dashboard milestone audits: [`reporting/INDEPENDENCE_PAGE_AUDIT.md`](reporting/INDEPENDENCE_PAGE_AUDIT.md), [`reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`](reporting/DASHBOARD_PERSPECTIVES_AUDIT.md), [`reporting/SET_N_LABELS_AUDIT.md`](reporting/SET_N_LABELS_AUDIT.md), and [`reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`](reporting/SUMMARY_ROW_REMOVAL_AUDIT.md)
+- Report peer-review & revision-round logs (`reporting/report/*.md` — historical editorial notes leading to `fc3fd28`, some referencing external review-loop scratch paths): [`reporting/report/ACADEMIA_REPORT_REVIEW.md`](reporting/report/ACADEMIA_REPORT_REVIEW.md), [`reporting/report/REVIEW_FIX_NOTES.md`](reporting/report/REVIEW_FIX_NOTES.md), [`reporting/report/SHORTEN_NOTES.md`](reporting/report/SHORTEN_NOTES.md), and [`reporting/report/ROUND2_FIX_NOTES.md`](reporting/report/ROUND2_FIX_NOTES.md)–[`ROUND6_FIX_NOTES.md`](reporting/report/ROUND6_FIX_NOTES.md)
+- Raw token component split & `thinking-off` reasoning `null -> 0` forensic report (`2026-12-12` milestone): [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/REAUDIT_REPORT.md`](studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/REAUDIT_REPORT.md) (plus package durability & retry-39 scoring logs [`PACKAGE_FIX_REPORT.md`](studies/consolidated-2026-12-11/package-fix-2026-12-12/PACKAGE_FIX_REPORT.md) and [`OUTPUTS.md`](studies/consolidated-2026-12-11/retry-score-2026-12-11/OUTPUTS.md))
 
 ### Run Results (`studies/consolidated-2026-12-11/`)
 
@@ -66,17 +81,17 @@ The reference configuration uses `r=0.75`, Jaccard neighbours of at least 1/5, a
 This repository does not vendor BFCL or TSCG. With the commits named in `evidence/WEEK1_EVIDENCE_PACKET.md` checked out locally, run:
 
 ```bash
-pip install -e ".[test]"
-pytest -q
-python -m tool_compression characterize --bfcl-root PATH_TO_GORILLA --out evidence/week1_characterization.json
-python -m tool_compression arm-e --bfcl-root PATH_TO_GORILLA --tscg-root PATH_TO_TSCG --out evidence/week1_arm_e.json
-python -m tool_compression packet --characterization evidence/week1_characterization.json --arm-e evidence/week1_arm_e.json --out evidence/WEEK1_EVIDENCE_PACKET.md
+python3 -m pip install -e ".[test]"
+python3 -m pytest -q
+python3 -m tool_compression characterize --bfcl-root PATH_TO_GORILLA --out evidence/week1_characterization.json
+python3 -m tool_compression arm-e --bfcl-root PATH_TO_GORILLA --tscg-root PATH_TO_TSCG --out evidence/week1_arm_e.json
+python3 -m tool_compression packet --characterization evidence/week1_characterization.json --arm-e evidence/week1_arm_e.json --out evidence/WEEK1_EVIDENCE_PACKET.md
 ```
 
-The evaluation scaffold reads the committed Week 1 hashes without external checkouts and never calls a model:
+The evaluation scaffold reads the committed Week 1 hashes without external checkouts (or editable install when `PYTHONPATH=src` is set) and never calls a model:
 
 ```bash
-python -m tool_compression manifest
-python -m tool_compression inspect-suffix
-python -m tool_compression groups
+PYTHONPATH=src python3 -m tool_compression manifest
+PYTHONPATH=src python3 -m tool_compression inspect-suffix
+PYTHONPATH=src python3 -m tool_compression groups
 ```

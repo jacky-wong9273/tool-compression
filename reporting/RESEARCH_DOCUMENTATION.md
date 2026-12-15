@@ -1,6 +1,9 @@
 # Research Documentation — Controlled Tool-Description Compression Study (14-Set BFCL v4 Thinking-On & Thinking-Off)
 
 - **Settlement Status:** `official_settlement: false` (cleaned reporting package; **not** official settlement under Evaluation Protocol v1.1 and **not** a READY claim)
+- **Accepted Study Report (12-Page PDF & LaTeX Source):**
+  - [`reporting/report/tool-compression-report.pdf`](report/tool-compression-report.pdf) (`SHA-256: 80a3ceb89a444b422cd7a82a1393671cd459a8abd65ad23daa9b829809258d14`)
+  - [`reporting/report/tool-compression-report.tex`](report/tool-compression-report.tex) (`SHA-256: e25fb9a9dda36a6425e835e89d30c48c0de059db9ed08e2101d9ceaf87d14a8b`; offline scratch compilation in [`reporting/HOW_TO_REPRODUCE.md`](HOW_TO_REPRODUCE.md) §4 Step 6)
 - **Reporting Dashboard:** [`reporting/dashboard.html`](dashboard.html) (`SHA-256: 485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38`)
 - **Canonical Per-Case Data:**
   - [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) (`SHA-256: 90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f`)
@@ -21,7 +24,7 @@ Every scoring case in each thinking mode is evaluated under **four experimental 
 | Arm | Role | Definition | Scope of Reporting Comparisons |
 |---|---|---|---|
 | **`U`** | **Control** | Unmodified BFCL v4 tool definitions. | All `14` scoring sets (`3,127` cases/mode). |
-| **`S`** | **Single-tool editor** | Compresses each tool description independently, one tool at a time, with no cross-tool cues. | All `14` scoring sets (`S vs U` on the `Token save` and `Accuracy` dashboards). |
+| **`S`** | **Compression editor (`s-rules-2026-11-27`)** | Traverses each request's tool list sequentially one target tool at a time (removing schema-guaranteed/framing prose and deduplicating verbatim prefix suite preambles, membership sentences, and language hints) without inspecting sibling tool names, schemas, or contrast axes (no cross-tool contrast cues). | All `14` scoring sets (`S vs U` on the `Token save` and `Accuracy` dashboards and report Tables 2–5). |
 | **`X`** | **Contrast-cue editor** | Leaves descriptions unedited except for appending at most one short disambiguating contrast cue when a lexical-neighbour trigger fires. | Evaluated across all `14` sets; columns always shown and reported numerically **only** on `memory_kv` and `memory_vector` (where `X` fires on `100%` of cases) and masked `NA` on the remaining `12` sets (`0%–2.2%` firing). |
 | **`SX`** | **Combined (`S` then `X`)** | Applies single-tool compression `S` first, then appends the same contrast cue `X`. | Evaluated across all `14` sets; columns always shown and reported numerically **only** on `memory_kv` and `memory_vector` (`SX vs U`) and masked `NA` on the remaining `12` sets. |
 
@@ -49,7 +52,7 @@ The benchmark catalog contains **14 scoring sets** totaling **3,127 scoring case
 | **Agentic memory** | 14. `memory_rec_sum` | `155` | `155 / 155` (`100%`) | `0 / 155` (`0.0%`) | Masked diagonal `NA` |
 | **Total Cohort** | **All 14 scoring sets** | **`3,127` / mode** | **`3,127 / 3,127` (`100%`)** | **`338 / 3,127` (`10.8%`)** | **`2` full-X sets numeric; `12` sets `NA`** |
 
-**Prerequisite exclusion rule:** The agentic memory benchmarks run `111` non-scoring prerequisite trajectories (`*_prereq_*`, `888` arm-mode slots) solely to populate persistent memory snapshots prior to the `155` scored evaluation queries per memory set. Prerequisites are evaluation setup, **not** scoring cases, and are strictly excluded (`0` rows, `0` tokens) from all per-case result tables and statistical tests.
+**Primary vs. exploratory set partition (`n < 30`) & prerequisite exclusion rule:** Prior to experimentation (see [`reporting/report/tool-compression-report.pdf`](report/tool-compression-report.pdf) §3.2), the 14 sets partition into **11 primary confirmatory sets (`n >= 30`, `n = 155–1,053`)** and **3 exploratory small-sample single-turn live sets (`n < 30`: `live_parallel` `n = 2`, `live_relevance` `n = 11`, and `live_parallel_multiple` `n = 24`)**, rendered with `(n = N)` labels and muted gray styling on both the dashboards and report tables. In addition, the agentic memory benchmarks run `111` non-scoring prerequisite trajectories (`*_prereq_*`, `888` arm-mode slots) solely to populate persistent memory snapshots prior to the `155` scored evaluation queries per memory set. Prerequisites are evaluation setup, **not** scoring cases, and are strictly excluded (`0` rows, `0` tokens) from all per-case result tables and statistical tests.
 
 ---
 
@@ -107,9 +110,11 @@ The benchmark catalog contains **14 scoring sets** totaling **3,127 scoring case
 | **`thinking-on`** | `12,508` (`0`) | `53,973` | `319,646,570` | `5,657,419` | `5,672,083` | `11,329,502` | **`330,976,072`** |
 | **`thinking-off`** | `12,508` (`0`) | `47,190` | `214,986,796` | `0` | `4,875,752` | `4,875,752` | **`219,862,548`** |
 
-In both modes, `Sum Sole Output + Sum Reasoning == Sum Consolidated Output` and `Sum Input + Sum Consolidated Output == Sum Total`.
+In both modes, `Sum Sole Output + Sum Reasoning == Sum Consolidated Output` and `Sum Input + Sum Consolidated Output == Sum Total` *(ledger accounting totals summed across all `4` arms × `3,127` cases; all arm comparisons and hypothesis tests are evaluated strictly per set with no pooled or `n`-weighted `All cases` summary row)*.
 
 ### 5.2 `Results` — Primary `S vs U` Comparison Across All 14 Sets (`thinking-on` & `thinking-off`)
+
+*(Note: For the displayed five-column one-tailed `Input` token-save tests [`0% | 10% | 15% | 20% | @ p=0.05`] and three-column two-tailed `Output` sign-flip tests on `reporting/dashboard.html` [`Results → Token save`] and Tables 3–4 of [`reporting/report/tool-compression-report.pdf`](report/tool-compression-report.pdf), see [`INPUT_SAVE_EXPLANATION_HYPOTHESES.md`](INPUT_SAVE_EXPLANATION_HYPOTHESES.md) §2.1 and [`DASHBOARD_PERSPECTIVES_AUDIT.md`](DASHBOARD_PERSPECTIVES_AUDIT.md) §5; the compact reference table below pairs exact McNemar accuracy with the retained `Total` and `Pre-payload` packet records in `studies/consolidated-2026-12-11/raw-data/`.)*
 
 | Set (`n`) | `on` Acc `U → S` (McNemar `p`) | `on` Total `Save \| Tok/case \| @p=0.05 \| p(>0%)` | `on` `Pre-payload` `@p=0.05` (`10/15/20% p`) | `off` Acc `U → S` (McNemar `p`) | `off` Total `Save \| Tok/case \| @p=0.05 \| p(>0%)` | `off` `Pre-payload` `@p=0.05` (`10/15/20% p`) |
 |---|---:|---:|---:|---:|---:|---:|

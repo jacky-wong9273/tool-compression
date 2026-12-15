@@ -40,5 +40,5 @@ The local converter was compared with the pinned conversion source. The float br
 Reproduce the structural flags with:
 
 ```bash
-python -m tool_compression inspect-suffix
+PYTHONPATH=src python3 -m tool_compression inspect-suffix
 ```

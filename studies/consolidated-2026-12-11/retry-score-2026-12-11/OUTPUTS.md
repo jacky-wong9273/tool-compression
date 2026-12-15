@@ -46,5 +46,5 @@ All staged `inputs/retry39-live/*` digests match `refs/EXPECTED_HASHES.txt` (`0`
 
 ## 3. Governance & Git Status
 
-- `official_settlement = false` across all CSV rows (`6,254 / 6,254`), `evaluate_summary.json`, `patch_report.json`, top-level `#packet` and all `862` embedded dashboard records, `METHODS.md`, `AUDIT.md`, and this `OUTPUTS.md`.
+- `official_settlement = false` across all CSV rows (`6,254 / 6,254`), `evaluate_summary.json`, `patch_report.json`, top-level `#packet` and all `2,594` embedded dashboard records (`19` datasets in `reporting/dashboard.html` `485d0050…`), the `reporting/` guides and audits, and this `OUTPUTS.md` *(note: earlier `dashboards/recreated/{METHODS.md,AUDIT.md}` `862`-record files were superseded and archived on `agy/reference-mixed-token-intermediaries-2026-12-12` during the 2026-12-13 reporting cleanup)*.
 - **No push, no PR, no merge** (`remote.origin.pushurl = disabled://no-push-jacky-forbid` respected).

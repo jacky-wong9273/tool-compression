@@ -20,16 +20,19 @@
 | **JSON & Markdown table builders** | [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_dashboard_data.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_dashboard_data.py), [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/make_report.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/make_report.py) | Build tidy `dashboard_data.json` and Markdown summary tables from `--data-dir`. |
 | **Reporting dashboard builder** | [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/build_reaudit_split_dashboard.py) | Deterministically computes all `19` `#packet` datasets (`2,594` records, `766` unique length-prefixed SHA-256 PRNG seeds) and writes the self-contained perspectives HTML dashboard (`Results`: `Token save`, `Accuracy`, `Independence`; `Reference`: `Data & methods`). |
 | **Independent auditors & regression tests** | [`reporting/audit_dashboard_perspectives.py`](audit_dashboard_perspectives.py), [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/verify_reaudit_split_dashboard.py`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/verify_reaudit_split_dashboard.py), [`studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py`](../studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py) | Independent raw-bill, `#packet`, and headless-Chrome DOM auditors (`24` interactive table states, `5,880` rendered data cells, `121` heading tooltips, `21` hover popovers, `16` collapsible sections, set `n` labels and `n < 30` graying, `Independence` `Token use`/`Accuracy` toggle exclusivity, absence of `Overview`, `S vs X`, and `All cases` summary rows) plus `7` negative-injection token-binding regression unit tests. |
-| **Protocol v1.1 scaffold** | [`src/tool_compression/`](../src/tool_compression) | Unpaid Evaluation Protocol v1.1 & Week 1 compression, grouping, suffix-inspection, and manifest CLI (`python3 -m tool_compression`). |
+| **Accepted study report (LaTeX)** | [`reporting/report/tool-compression-report.tex`](report/tool-compression-report.tex) | Self-contained two-column LaTeX manuscript (inline bibliography, TikZ/PGFPlots Figure 1, and Tables 1–7) compiling offline via two passes of `pdflatex` to the 12-page [`reporting/report/tool-compression-report.pdf`](report/tool-compression-report.pdf). |
+| **Protocol v1.1 scaffold** | [`src/tool_compression/`](../src/tool_compression) | Unpaid Evaluation Protocol v1.1 & Week 1 compression, grouping, suffix-inspection, and manifest CLI (`PYTHONPATH=src python3 -m tool_compression`). |
 
 ---
 
 ## 2. Results Folders & Canonical Artifacts
 
-### 2.1 In-Repository Results & Dashboard Folders (Repository-Relative)
+### 2.1 In-Repository Results, Dashboard & Report Folders (Repository-Relative)
 
 | Folder / File Path | Contents & Role | Expected SHA-256 / Reference |
 |---|---|---|
+| [`reporting/report/tool-compression-report.pdf`](report/tool-compression-report.pdf) | Accepted 12-page two-column study report PDF (`A4`, `224,521` bytes, `pdfTeX-1.40.26`; single-column abstract + two-column body, Figure 1, Tables 1–7, no `All cases` summary row) | `80a3ceb89a444b422cd7a82a1393671cd459a8abd65ad23daa9b829809258d14` |
+| [`reporting/report/tool-compression-report.tex`](report/tool-compression-report.tex) | Self-contained LaTeX source for the accepted study report (`656` lines; inline `\begin{thebibliography}` and PGFPlots coordinates; no external `.bib` or image files) | `e25fb9a9dda36a6425e835e89d30c48c0de059db9ed08e2101d9ceaf87d14a8b` |
 | [`reporting/dashboard.html`](dashboard.html) | Self-contained perspectives reporting dashboard (`Token save`, `Accuracy`, `Independence` [with `Token use` / `Accuracy` single-page toggle], `Data & methods`; `14` scoring-set rows with `(n = N)` labels, `n < 30` rows grayed out, no `All cases` summary row; open directly in any browser) | `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` |
 | [`studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html`](../studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html) | Builder-location copy of the reporting dashboard (byte-for-byte identical to `reporting/dashboard.html`) | `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` |
 | [`studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv`](../studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv) | Canonical per-case accuracy & succeeded-run tokens CSV (`6,254` rows × `42` cols; `25,016` scoring slots; `0` unfinished; `0` prerequisites) | `90cb5c30350f9ba24268caad51df57b3ab5b197c33c36aa627493af1a57c7c8f` |
@@ -49,7 +52,9 @@ Because `/workspace` is ~89% full, the multi-hundred-megabyte full-set baseline 
 - **Thinking-off baseline full-set run folder (`56,548` bills):** `/home/box/cos/unofficial-full-set-thinking-off-2026-12-03-2226/thinking-off/`
 - **Canonical 14-set study catalog (`plan.json`, `3,127` scoring IDs/mode):** `/home/box/cos/thinking-on-evaluate-tree-885daded-2026-12-04/studies/clean-start-usx/full/plan.json`
 
-*(Note: Steps 4 and 5 below — regenerating all 9 statistical test tables, `dashboard_data.json`, and `dashboard.html` directly from the three committed canonical CSVs in `studies/consolidated-2026-12-11/raw-data/` — require **only** the in-repository files and run even on a machine without `/home/box/cos/` mounted. Steps 1–3 and raw-bill verification read the `/home/box/cos/` ledgers above.)*
+*(Standalone git checkout vs. study-host raw-ledger boundary:*
+- *On **any standalone git checkout** without `/home/box/cos/` mounted (requiring `python3` with `numpy` + `pandas`, and TeX Live `pdflatex` for PDF compilation): Step 4a (`stat_tests.py`) and Step 4b (`build_dashboard_data.py`), Step 5 (`build_reaudit_split_dashboard.py`), Step 6 (two-pass `pdflatex` compilation of `reporting/report/tool-compression-report.tex`), the `7` synthetic negative-injection regression unit tests (`python3 studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py`), and the Protocol v1.1 scaffold CLI (`PYTHONPATH=src python3 -m tool_compression {manifest, inspect-suffix, groups}`) run **solely** from the committed files in this repository.*
+- *Full raw-bill & BFCL score cross-verification — `python3 reporting/reproduce_and_verify.py` (which also invokes `verify_succeeded_token_binding.py --verify-rerun`), `python3 reporting/reproduce_and_verify.py --reproduce-scratch`, Steps 1–3, Step 4c (`verify_stat_tests.py`), and the raw-bill + headless-Chrome DOM auditors in §5 (`audit_dashboard_perspectives.py`, `verify_reaudit_split_dashboard.py`) — additionally read the `/home/box/cos/` full-set ledgers above.)*
 
 ---
 
@@ -159,16 +164,19 @@ sha256sum /tmp/tc-reporting-repro/per_case_token_components.csv
 
 ### Step 4: Build Derived Statistical Test Tables, Tidy JSON Packet & 25,016-Slot Verification
 
-*(Note: To run Step 4 without Steps 1–3, copy `studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv` and `studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv` into `/tmp/tc-reporting-repro/` first.)*
+*(Note: To run Step 4a and Step 4b on a standalone checkout without Steps 1–3 or `/home/box/cos/`, copy `studies/consolidated-2026-12-11/raw-data/per_case_accuracy_tokens.csv` and `studies/consolidated-2026-12-11/raw-data/per_case_step0_pre_payload_tokens.csv` into `/tmp/tc-reporting-repro/` first. Step 4c `verify_stat_tests.py` cross-checks against the read-only `/home/box/cos/` raw bill ledgers.)*
 
 ```bash
+# Step 4a (standalone CSV-only): regenerate all 9 derived statistical test CSVs
 python3 studies/unofficial-on-off-stat-tests-2026-12-04/scripts/stat_tests.py \
   --data-dir /tmp/tc-reporting-repro
 
+# Step 4b (standalone CSV-only): bundle tidy CSVs into dashboard_data.json
 python3 studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_dashboard_data.py \
   --data-dir /tmp/tc-reporting-repro \
   --out-json /tmp/tc-reporting-repro/dashboard_data.json
 
+# Step 4c (requires /home/box/cos/ raw bill ledgers): 25,016-slot raw-bill cross-check
 python3 studies/unofficial-on-off-stat-tests-2026-12-04/scripts/verify_stat_tests.py \
   --data-dir /tmp/tc-reporting-repro \
   --out-json /tmp/tc-reporting-repro/verify_result.json
@@ -217,7 +225,37 @@ sha256sum /tmp/tc-reporting-repro/dashboard.html reporting/dashboard.html
 - `unique_prng_seeds=766`
 - `dashboard.html`: `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38`
 
-### Step 6: Clean Up Scratch Reproduction Folder
+### Step 6: Compile & Verify the Accepted 12-Page Study Report PDF (`tool-compression-report.pdf`)
+
+`reporting/report/tool-compression-report.tex` (`SHA-256: e25fb9a9dda36a6425e835e89d30c48c0de059db9ed08e2101d9ceaf87d14a8b`) is completely self-contained (inline `\begin{thebibliography}{99}`, TikZ/PGFPlots Figure 1, and Tables 1–7; requires standard TeX Live packages `mathptmx`, `txfonts`, `microtype`, `booktabs`, `multirow`, `threeparttable`, `xcolor`, `tikz`, `pgfplots`, and `hyperref`). Compile in `/tmp/tc-reporting-repro/report` so the committed `reporting/report/tool-compression-report.pdf` (`SHA-256: 80a3ceb89a444b422cd7a82a1393671cd459a8abd65ad23daa9b829809258d14`) is never overwritten:
+
+```bash
+mkdir -p /tmp/tc-reporting-repro/report
+cp reporting/report/tool-compression-report.tex /tmp/tc-reporting-repro/report/
+
+(
+  cd /tmp/tc-reporting-repro/report
+  pdflatex -interaction=nonstopmode -halt-on-error tool-compression-report.tex
+  pdflatex -interaction=nonstopmode -halt-on-error tool-compression-report.tex
+)
+
+# Verify page count (12 pages, A4), exact extracted text parity, and rendered 150-DPI page parity:
+pdfinfo /tmp/tc-reporting-repro/report/tool-compression-report.pdf | grep -E '^(Pages|Page size|File size):'
+diff -u \
+  <(pdftotext reporting/report/tool-compression-report.pdf -) \
+  <(pdftotext /tmp/tc-reporting-repro/report/tool-compression-report.pdf -)
+
+mkdir -p /tmp/tc-reporting-repro/report/committed_png /tmp/tc-reporting-repro/report/rebuilt_png
+pdftoppm -png -r 150 reporting/report/tool-compression-report.pdf /tmp/tc-reporting-repro/report/committed_png/p
+pdftoppm -png -r 150 /tmp/tc-reporting-repro/report/tool-compression-report.pdf /tmp/tc-reporting-repro/report/rebuilt_png/p
+diff -qr /tmp/tc-reporting-repro/report/committed_png /tmp/tc-reporting-repro/report/rebuilt_png
+```
+
+**Expected output:**
+- Exit code `0` on both `pdflatex` passes (`0` LaTeX warnings, `0` undefined references, `0` overfull boxes), `Pages: 12`, `Page size: 595.276 x 841.89 pts (A4)`, `File size: 224521 bytes`.
+- `diff -u` on `pdftotext` (`70,575` characters) and `diff -qr` across all `12 / 12` rendered 150-DPI page PNGs both exit `0` with **zero differences** (`pdflatex` embeds current `/CreationDate`, `/ModDate`, and a timestamp-derived PDF trailer `/ID` across `72` metadata bytes, so content and visual page comparisons verify exact parity without altering the committed PDF).
+
+### Step 7: Clean Up Scratch Reproduction Folder
 
 ```bash
 rm -rf /tmp/tc-reporting-repro

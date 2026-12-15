@@ -8,7 +8,7 @@ This directory holds the hardened offline table-building, statistical-testing, a
 
 All pre-retry mixed-token data tables from 4 December 2026 (`data/per_case_accuracy_tokens.csv` SHA `6ec92559…`, mixed dashboard `771021dd…`, `SETTLEMENT.md`, `REPORT.md`, `CONSOLIDATED-OFFICIAL-RESULTS.md`, and `build_dashboard_html.py`) have been removed from this reporting tree and preserved on reference-only local branch `agy/reference-mixed-token-intermediaries-2026-12-12`.
 
-## Entry Points (`scripts/`)
+## Entry Points (`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/`)
 
 1. **`scripts/build_case_table.py`** — Builds `per_case_accuracy_tokens.csv` (`90cb5c30…`) and optional `per_case_step0_pre_payload_tokens.csv` (`0ab8961c…`).
    - Binds every finished `(thinking_mode, case_id, arm)` scoring slot strictly to the single `(source_rank, session)` in `bills.jsonl` whose step-by-step `(prompt_tokens, output_tokens)` sequence matches `BFCL_v4_<category>_result.json` (`0` cross-session failed/interrupted trial summing; `0` prerequisite leakage; exact `prompt_tokens + output_tokens`, no USD or cache-hit adjustment; fail-fast if retry overlay is incomplete).
@@ -22,4 +22,4 @@ All pre-retry mixed-token data tables from 4 December 2026 (`data/per_case_accur
 - **Retry-39 result merger & CSV patcher:** `studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts/{build_eval_out.py, patch_per_case_csv.py}`
 - **Offline regression & rerun verifier:** `studies/consolidated-2026-12-11/package-fix-2026-12-12/verify_succeeded_token_binding.py`
 - **Unified offline reproduction & verification runner:** `reporting/reproduce_and_verify.py`
-- **Current reporting dashboard (`485d0050…`) & documentation:** `reporting/dashboard.html`, `reporting/RESEARCH_DOCUMENTATION.md`, `reporting/TECHNICAL_DOCUMENTATION.md`, `reporting/HOW_TO_REPRODUCE.md`, `reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`, `reporting/INDEPENDENCE_PAGE_AUDIT.md`, `reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`, `reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`, and `reporting/SET_N_LABELS_AUDIT.md`
+- **Accepted study report (`80a3ceb8…` PDF, `e25fb9a9…` LaTeX), reporting dashboard (`485d0050…`) & documentation:** `reporting/report/tool-compression-report.pdf`, `reporting/report/tool-compression-report.tex`, `reporting/dashboard.html`, `reporting/RESEARCH_DOCUMENTATION.md`, `reporting/TECHNICAL_DOCUMENTATION.md`, `reporting/HOW_TO_REPRODUCE.md`, `reporting/INPUT_SAVE_EXPLANATION_HYPOTHESES.md`, `reporting/DOCS_REVIEW_NOTES.md`, `reporting/DASHBOARD_PERSPECTIVES_AUDIT.md`, `reporting/INDEPENDENCE_PAGE_AUDIT.md`, `reporting/SUMMARY_ROW_REMOVAL_AUDIT.md`, and `reporting/SET_N_LABELS_AUDIT.md`

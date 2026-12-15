@@ -1,6 +1,10 @@
 # Technical Documentation — Scoring, Succeeded-Session Binding, Token Components & Statistical Engine
 
 - **Settlement Status:** `official_settlement: false` (not official settlement and not READY)
+- **Companion Deliverables & Reproduction Guide:**
+  - Accepted 12-page study report: [`reporting/report/tool-compression-report.pdf`](report/tool-compression-report.pdf) (`SHA-256: 80a3ceb89a444b422cd7a82a1393671cd459a8abd65ad23daa9b829809258d14`) and LaTeX source [`reporting/report/tool-compression-report.tex`](report/tool-compression-report.tex) (`SHA-256: e25fb9a9dda36a6425e835e89d30c48c0de059db9ed08e2101d9ceaf87d14a8b`)
+  - Perspectives reporting dashboard: [`reporting/dashboard.html`](dashboard.html) (`SHA-256: 485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38`)
+  - Offline verification & scratch reproduction commands: [`reporting/HOW_TO_REPRODUCE.md`](HOW_TO_REPRODUCE.md)
 - **Primary Implementation Files:**
   - Table builder & succeeded-session binder: [`studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_case_table.py`](../studies/unofficial-on-off-stat-tests-2026-12-04/scripts/build_case_table.py)
   - Retry-39 result merger & CSV patcher: [`studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts/build_eval_out.py`](../studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts/build_eval_out.py), [`patch_per_case_csv.py`](../studies/consolidated-2026-12-11/retry-score-2026-12-11/scripts/patch_per_case_csv.py)
