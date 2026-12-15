@@ -37,8 +37,8 @@ All canonical CSVs were hashed before cleanup and re-verified after all removals
 | **Token component split CSV** | `studies/consolidated-2026-12-11/raw-data/per_case_token_components.csv` | `ba5d3fc2c6737c53b4234c06a9287cc31bf2f788c47579e56648e2995646f5db` | **UNCHANGED** |
 | **Reporting dashboard (stable copy)** | `reporting/dashboard.html` | `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` | **UPDATED (Independence page restored; see `reporting/INDEPENDENCE_PAGE_AUDIT.md`)** |
 | **Reporting dashboard (builder copy)** | `studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/dashboard.html` | `485d00505f795e20a25b580408d1c3b6b6a54a39c442746d4efb25bc640c2c38` | **BYTE-IDENTICAL** |
-| **Accepted study report (compiled PDF)** | `reporting/report/tool-compression-report.pdf` | `5d0fe404d496741ff056846ebc863665895eb73ec5dd858c09e05c5e24995ec7` | **ACCEPTED (`fc3fd28`, 12 pages, UNCHANGED)** |
-| **Accepted study report (LaTeX source)** | `reporting/report/tool-compression-report.tex` | `5a4125407236b2fcb74bf22fb1ff07d28505d2196507334b37e57ef6322eeade` | **ACCEPTED (`fc3fd28`, UNCHANGED)** |
+| **Accepted study report (compiled PDF)** | `reporting/report/tool-compression-report.pdf` | `5d0fe404d496741ff056846ebc863665895eb73ec5dd858c09e05c5e24995ec7` | **CURRENT (updated after `fc3fd28`; 12 pages)** |
+| **Accepted study report (LaTeX source)** | `reporting/report/tool-compression-report.tex` | `5a4125407236b2fcb74bf22fb1ff07d28505d2196507334b37e57ef6322eeade` | **CURRENT (updated after `fc3fd28`)** |
 
 ---
 
