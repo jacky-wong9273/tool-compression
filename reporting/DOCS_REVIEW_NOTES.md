@@ -104,3 +104,16 @@ All five standing governance and presentation constraints were audited across al
 | `python3 reporting/audit_dashboard_perspectives.py` | `0` | Swept `24` headless-Chrome DOM states, `5,880` rendered cells (`2,960` numeric + `2,920` `NA`), `16` collapsible sections, `21` hover popovers, `121` heading tooltips, `25,016` bill-bound slots, `80` output + `18` independence fresh-seed `B = 100,000` MC checks; `0` overlaps, `0` summary rows, `0` mismatches. |
 | `python3 studies/consolidated-2026-12-11/dashboards/reaudit-token-split-2026-12-12/scripts/verify_reaudit_split_dashboard.py` | `0` | Verified `25,016` slots against raw `bills.jsonl` (`0` errors), `19` `#packet` datasets (`2,594` records, `862 / 862` prior parity records), `24` DOM states, `5,880` cells, `256` DOM additivity checks; `0` mismatches. |
 | `PYTHONPATH=src python3 -m tool_compression {manifest, inspect-suffix, groups}` & offline `pytest -q` (`36` tests) | `0` | All `3` unpaid Evaluation Protocol v1.1 scaffold CLI commands and all `36 / 36` unit tests in `tests/` passed offline with zero model or network calls. |
+
+---
+
+## 7. Contact Details Added After Review (`2026-12-15`)
+
+After this documentation review finished, the contact block requested by Wong On Bond was added on the same local branch without changing the accepted report PDF/tex hashes:
+
+- **Name:** Wong On Bond
+- **UID:** `3035687479`
+- **Email:** `obwong.jacky@connect.hku.hk` (HKU Connect; Outlook was not substituted)
+- **Files updated for contact only:** [`README.md`](../README.md), [`Controlled_Tool_Description_Compression_Agent_Plan.md`](../Controlled_Tool_Description_Compression_Agent_Plan.md), [`Controlled_Tool_Description_Compression_Proposal_Revised.tex`](../Controlled_Tool_Description_Compression_Proposal_Revised.tex), [`pyproject.toml`](../pyproject.toml)
+- **Left unchanged:** [`reporting/report/tool-compression-report.tex`](report/tool-compression-report.tex) / [`.pdf`](report/tool-compression-report.pdf) author line remains as previously accepted unless separately revised
+

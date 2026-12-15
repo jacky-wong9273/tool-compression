@@ -4,6 +4,14 @@ Reporting repository and Evaluation Protocol v1.1 scaffold for description-only 
 
 Governance pin: `official_settlement` is `false` across all datasets, scripts, reports, and dashboards in this repository.
 
+## Contact
+
+- **Name:** Wong On Bond
+- **UID:** `3035687479`
+- **Email:** [obwong.jacky@connect.hku.hk](mailto:obwong.jacky@connect.hku.hk)
+- **Affiliation:** The University of Hong Kong
+- **Repository:** [https://github.com/jacky-wong9273/tool-compression](https://github.com/jacky-wong9273/tool-compression)
+
 ---
 
 ## 1. 14-Set BFCL v4 Thinking-On & Thinking-Off Study — Reporting Hub (`official_settlement = false`)

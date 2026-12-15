@@ -1,7 +1,7 @@
 # A Controlled Study of Tool-Description Compression for Native Function Calling
 
 **Coding-agent implementation plan**  
-**Author:** Jacky Wong · **UID:** 3035687479  
+**Author:** Wong On Bond · **UID:** 3035687479  
 **Email:** obwong.jacky@connect.hku.hk  
 **Programme:** HKU MSc Computer Science, The University of Hong Kong  
 **Companion:** `Controlled_Tool_Description_Compression_Proposal.tex`  
