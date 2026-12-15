@@ -115,5 +115,6 @@ After this documentation review finished, the contact block requested by Wong On
 - **UID:** `3035687479`
 - **Email:** `obwong.jacky@connect.hku.hk` (HKU Connect; Outlook was not substituted)
 - **Files updated for contact only:** [`README.md`](../README.md), [`Controlled_Tool_Description_Compression_Agent_Plan.md`](../Controlled_Tool_Description_Compression_Agent_Plan.md), [`Controlled_Tool_Description_Compression_Proposal_Revised.tex`](../Controlled_Tool_Description_Compression_Proposal_Revised.tex), [`pyproject.toml`](../pyproject.toml)
-- **Left unchanged:** [`reporting/report/tool-compression-report.tex`](report/tool-compression-report.tex) / [`.pdf`](report/tool-compression-report.pdf) author line remains as previously accepted unless separately revised
+- **Later name correction:** Jacky asked at 4:39 PM HKT on 15 Dec 2026 to change the name directly. The accepted report author line was then changed from `Jacky Wong` to `Wong On Bond`. UID `3035687479` and `obwong.jacky@connect.hku.hk` were left as they were. Extracted PDF text differs from the `fc3fd28` report only in that author name.
+- **Current report hashes after the name correction:** tex `3d2a993dc7e0429929e63ad1f0d614b897dc6b1a1c3ebad9a801093648e12195`, PDF `582509c768da03190efb32e50413cf51b06c033ff1614c523aff6129affac725` (`224,522` bytes, 12 pages, A4). The hashes recorded in sections above are the earlier `fc3fd28` review hashes.
 

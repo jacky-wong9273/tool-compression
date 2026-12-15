@@ -21,9 +21,9 @@ All reporting results count **succeeded-run tokens only** (exact integer provide
 ### Study Report (LaTeX & Compiled PDF)
 
 - **Accepted 12-page two-column study report (PDF):** [`reporting/report/tool-compression-report.pdf`](reporting/report/tool-compression-report.pdf)
-  - SHA-256: `80a3ceb89a444b422cd7a82a1393671cd459a8abd65ad23daa9b829809258d14` (`12` pages, A4, `224,521` bytes)
+  - SHA-256: `582509c768da03190efb32e50413cf51b06c033ff1614c523aff6129affac725` (`12` pages, A4, `224,522` bytes)
 - **Self-contained LaTeX source (inline bibliography & TikZ/PGFPlots figure/tables):** [`reporting/report/tool-compression-report.tex`](reporting/report/tool-compression-report.tex)
-  - SHA-256: `e25fb9a9dda36a6425e835e89d30c48c0de059db9ed08e2101d9ceaf87d14a8b`
+  - SHA-256: `3d2a993dc7e0429929e63ad1f0d614b897dc6b1a1c3ebad9a801093648e12195`
   - Rebuild in an isolated scratch folder without overwriting the committed PDF (two `pdflatex` passes resolve cross-references and PDF bookmarks; see [`reporting/HOW_TO_REPRODUCE.md`](reporting/HOW_TO_REPRODUCE.md) §4 Step 6):
     ```bash
     mkdir -p /tmp/tc-report-pdf-repro
