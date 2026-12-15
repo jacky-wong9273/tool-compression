@@ -1,0 +1,79 @@
+{
+  "official_settlement": false,
+  "thinking_modes": [
+    "off"
+  ],
+  "models": [
+    "deepseek-flash-thinking-off-U",
+    "deepseek-flash-thinking-off-S",
+    "deepseek-flash-thinking-off-X",
+    "deepseek-flash-thinking-off-SX"
+  ],
+  "result_dir": "/workspace/worktrees/personal/tool-compression/carbon-fix-eval-package-2026-12-12/studies/consolidated-2026-12-11/package-fix-2026-12-12/eval-out/result",
+  "score_dir": "/workspace/worktrees/personal/tool-compression/carbon-fix-eval-package-2026-12-12/studies/consolidated-2026-12-11/package-fix-2026-12-12/eval-out/score",
+  "registration": "in-process MODEL_CONFIG_MAPPING only; the pinned checkout is not edited",
+  "partial_eval": true,
+  "runs": [
+    {
+      "model": "deepseek-flash-thinking-off-U",
+      "category": "memory_rec_sum",
+      "ok": true
+    },
+    {
+      "model": "deepseek-flash-thinking-off-S",
+      "category": null,
+      "ok": false,
+      "reason": "no_result_files"
+    },
+    {
+      "model": "deepseek-flash-thinking-off-X",
+      "category": null,
+      "ok": false,
+      "reason": "no_result_files"
+    },
+    {
+      "model": "deepseek-flash-thinking-off-SX",
+      "category": "multi_turn_miss_func",
+      "ok": true
+    }
+  ],
+  "ok": true,
+  "failed": 2,
+  "ledger": {
+    "skipped_slots": 0,
+    "skipped": {},
+    "skipped_rule": "Skipped slots have no result line, so partial_eval leaves them out. They are incomplete, not scored. An all-ids accuracy counts them as not correct.",
+    "requests_billed": 207,
+    "spend_usd": "0.070275720000",
+    "tokens": {
+      "prompt_tokens": 1590535,
+      "prompt_cache_hit_tokens": 1514240,
+      "prompt_cache_miss_tokens": 76295,
+      "output_tokens": 77019,
+      "reasoning_tokens": 0,
+      "total_tokens": 1667554,
+      "rule": "total_tokens is prompt_tokens plus output_tokens over every billed request in bills.jsonl. reasoning_tokens are inside output_tokens and are not added again."
+    },
+    "tokens_by_model": {
+      "deepseek-flash-thinking-off-SX": {
+        "prompt_tokens": 66195,
+        "prompt_cache_hit_tokens": 57728,
+        "prompt_cache_miss_tokens": 8467,
+        "output_tokens": 2705,
+        "reasoning_tokens": 0,
+        "total_tokens": 68900,
+        "rule": "total_tokens is prompt_tokens plus output_tokens over every billed request in bills.jsonl. reasoning_tokens are inside output_tokens and are not added again."
+      },
+      "deepseek-flash-thinking-off-U": {
+        "prompt_tokens": 1524340,
+        "prompt_cache_hit_tokens": 1456512,
+        "prompt_cache_miss_tokens": 67828,
+        "output_tokens": 74314,
+        "reasoning_tokens": 0,
+        "total_tokens": 1598654,
+        "rule": "total_tokens is prompt_tokens plus output_tokens over every billed request in bills.jsonl. reasoning_tokens are inside output_tokens and are not added again."
+      }
+    },
+    "token_rule": "total_tokens is prompt_tokens plus output_tokens over every billed request in bills.jsonl. reasoning_tokens are inside output_tokens and are not added again."
+  }
+}
