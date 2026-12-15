@@ -252,8 +252,8 @@ diff -qr /tmp/tc-reporting-repro/report/committed_png /tmp/tc-reporting-repro/re
 ```
 
 **Expected output:**
-- Exit code `0` on both `pdflatex` passes (`0` LaTeX warnings, `0` undefined references, `0` overfull boxes), `Pages: 12`, `Page size: 595.276 x 841.89 pts (A4)`, `File size: 224521 bytes`.
-- `diff -u` on `pdftotext` (`70,575` characters) and `diff -qr` across all `12 / 12` rendered 150-DPI page PNGs both exit `0` with **zero differences** (`pdflatex` embeds current `/CreationDate`, `/ModDate`, and a timestamp-derived PDF trailer `/ID` across `72` metadata bytes, so content and visual page comparisons verify exact parity without altering the committed PDF).
+- Exit code `0` on both `pdflatex` passes (`0` LaTeX warnings, `0` undefined references, `0` overfull boxes), `Pages: 12`, `Page size: 595.276 x 841.89 pts (A4)`, `File size: 224590 bytes`.
+- `diff -u` on `pdftotext` (`70,671` characters) and `diff -qr` across all `12 / 12` rendered 150-DPI page PNGs both exit `0` with **zero differences** (`pdflatex` embeds current `/CreationDate`, `/ModDate`, and a timestamp-derived PDF trailer `/ID` across `72` metadata bytes, so content and visual page comparisons verify exact parity without altering the committed PDF).
 
 ### Step 7: Clean Up Scratch Reproduction Folder
 
